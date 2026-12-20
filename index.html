@@ -38,9 +38,12 @@
     font-family: var(--ss-font);
     font-weight: 700;
     touch-action: manipulation;
+    overscroll-behavior: none;
   }
 
   #app {
+    position: fixed;
+    inset: 0;
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -172,32 +175,40 @@
 
   /* Bottom interactive action tray */
   #tray {
-    flex-shrink: 0;
+    flex: 0 0 calc(108px + env(safe-area-inset-bottom, 0px));
+    height: calc(108px + env(safe-area-inset-bottom, 0px));
     background: linear-gradient(180deg, #162822 0%, #0f1c17 100%);
     border-top: 3px solid var(--ss-border);
-    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
-    min-height: 78px;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    gap: 6px;
+    justify-content: space-between;
+    gap: 4px;
+    overflow: hidden;
     z-index: 10;
   }
 
   #hintLine {
-    font-size: 12px;
+    font-size: 11px;
     color: #d1fae5;
     text-align: center;
-    line-height: 1.25;
-    min-height: 16px;
+    line-height: 1.2;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
   }
 
   #actionButtons {
     display: flex;
     align-items: center;
+    align-content: center;
     justify-content: center;
     gap: 6px;
     flex-wrap: wrap;
+    height: 64px;
+    overflow: hidden;
   }
 
   .act-btn {
@@ -222,10 +233,10 @@
   .act-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #05160e; }
   .act-btn.drop { background: #475569; border-color: #e2e8f0; color: #f8fafc; max-width: 115px; }
   .act-btn.lunch { background: #b45309; border-color: #fde68a; color: #fffbeb; max-width: 145px; }
-  .act-btn.addon { background: #1e3a4c; border-color: #7dd3fc; color: #e0f2fe; font-size: 11px; padding: 6px 7px; max-width: 116px; }
+  .act-btn.addon { background: #1e3a4c; border-color: #7dd3fc; color: #e0f2fe; font-size: 10px; padding: 4px 6px; min-height: 28px; max-width: 110px; }
   .act-btn.addon.needed { border-color: var(--ss-gold); background: #45340d; color: var(--ss-gold); }
   .act-btn.addon.selected { background: var(--ss-green-bright); color: #052e1c; border-color: #fff; }
-  .act-btn.confirm { background: #eab308; color: #161408; border-color: #fef9c3; max-width: 150px; }
+  .act-btn.confirm { background: #eab308; color: #161408; border-color: #fef9c3; min-height: 28px; padding: 4px 10px; max-width: 150px; }
   .act-btn.danger { background: #be123c; border-color: #fecdd3; color: #fff; }
   .act-btn.karen { background: #7e22ce; border-color: #f3e8ff; color: #fff; }
 
@@ -355,7 +366,7 @@
     .hud-pill { font-size: 10px; padding: 3px 5px; }
     .hud-btn { font-size: 10px; padding: 4px 5px; }
     h1 { font-size: 21px; }
-    #tray { padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); min-height: 70px; }
+    #tray { padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); flex: 0 0 calc(114px + env(safe-area-inset-bottom, 0px)); height: calc(114px + env(safe-area-inset-bottom, 0px)); }
     .act-btn { font-size: 11px; padding: 6px 7px; min-height: 36px; }
   }
 </style>
@@ -402,7 +413,7 @@
         <div>2. <b>STAFF ROOM (Left)</b>: Coffee &amp; lunch breaks for speed boosts!</div>
         <div>3. <b>PRE-TEST &amp; OPTOM (Back)</b>: Puff/OCT scan &rarr; real eye test</div>
         <div>4. <b>DISPENSE ZONE (Right)</b>: Behind wall &mdash; 4 desks for add-ons!</div>
-        <div style="margin-top:4px;color:#ffd166;">&bull; Maya helps run the floor &bull; Tap <b>DROP</b> anytime to let go</div>
+        <div style="margin-top:4px;color:#ffd166;">&bull; Zaylie helps run the floor &bull; Tap <b>DROP</b> anytime to let go</div>
         <div style="color:#fda4af;">! Stop Junkies &amp; Karens &bull; High-five Cute Kids!</div>
       </div>
       <div class="shift-grid" id="shiftGrid">
@@ -420,7 +431,7 @@
   <div class="overlay hidden" id="pauseOverlay">
     <div class="card">
       <h1>PAUSED</h1>
-      <p class="subtitle">Maya is holding the floor while you breathe.</p>
+      <p class="subtitle">Zaylie is holding the floor while you breathe.</p>
       <div class="row-btns">
         <button class="primary-btn" id="btnResume">RESUME</button>
         <button class="act-btn danger" id="btnQuit" style="flex:0 0 110px;">MENU</button>
@@ -705,9 +716,9 @@
     coffeeBoost: 0
   };
 
-  // Second Employee (AI Co-Worker Maya!)
+  // Second Employee (AI Co-Worker Zaylie!)
   const coworker = {
-    name: 'MAYA',
+    name: 'ZAYLIE',
     x: 11.6, y: 8.6, tx: 11.6, ty: 8.6,
     speed: 4.5,
     bob: 0,
@@ -1428,7 +1439,7 @@
     handlePointer(e.clientX, e.clientY);
   });
 
-  // ============== AI CO-WORKER (MAYA) + LUNCH BREAK LOGIC ==============
+  // ============== AI CO-WORKER (ZAYLIE) + LUNCH BREAK LOGIC ==============
   function updateCoworker(dt) {
     if (coworker.onLunch) {
       coworker.lunchTimer -= dt;
@@ -1445,7 +1456,7 @@
         coworker.onLunch = false;
         coworker.energy = 100;
         coworker.stateLabel = 'HELPING';
-        showBanner('MAYA IS BACK FROM LUNCH!', 'good', 2.2);
+        showBanner('ZAYLIE IS BACK FROM LUNCH!', 'good', 2.2);
         sfx.lunch();
       }
       return;
@@ -1457,7 +1468,7 @@
       coworker.onLunch = true;
       coworker.lunchTimer = 11.5;
       coworker.task = null;
-      showBanner('MAYA IS ON LUNCH BREAK (STAFF ROOM)', 'lunch', 2.8);
+      showBanner('ZAYLIE IS ON LUNCH BREAK (STAFF ROOM)', 'lunch', 2.8);
       sfx.lunch();
       return;
     }
@@ -1492,7 +1503,7 @@
           messes.splice(idx, 1);
           sfx.broom();
           spawnParticles(m.x, m.y, '#34d399', 6);
-          addFloater(m.x, m.y - 0.4, 'MAYA TIDIED!', '#6ee7b7', 0.9);
+          addFloater(m.x, m.y - 0.4, 'ZAYLIE TIDIED!', '#6ee7b7', 0.9);
           money += 15;
         }
         coworker.task = null;
@@ -1501,7 +1512,7 @@
         if (c && c.stage === 'FRONT_WAIT' && c.heldBy !== 'player') {
           c.stage = 'FRONT_READY';
           c.patience = Math.min(c.maxPatience, c.patience + 20);
-          addFloater(c.x, c.y - 0.7, 'MAYA BOOKED!', '#86efac', 0.95);
+          addFloater(c.x, c.y - 0.7, 'ZAYLIE BOOKED!', '#86efac', 0.95);
           if (isPretestFree()) {
             pickUpCustomer(c, 'coworker');
             coworker.tx = STATIONS.pretest.standX;
@@ -1701,7 +1712,7 @@
       });
       actionButtons.appendChild(b);
     } else {
-      hintLine.textContent = `Maya: ${coworker.onLunch ? 'On Lunch Break!' : coworker.stateLabel}  |  Tap customers, rooms, or Staff Room for coffee!`;
+      hintLine.textContent = `Zaylie: ${coworker.onLunch ? 'On Lunch Break!' : coworker.stateLabel}  |  Tap customers, rooms, or Staff Room for coffee!`;
     }
 
     if (player.energy < 65) {
@@ -2268,12 +2279,12 @@
     rect(px - 5, py - 5, 10, 3, '#111');
     rect(px - 4, py - 4, 3, 1, '#67e8f9'); rect(px + 1, py - 4, 3, 1, '#67e8f9');
 
-    // Name/status badge for Maya (coworker)
+    // Name/status badge for Zaylie (coworker)
     if (!isPlayer) {
-      rect(px - 14, py - 21, 28, 8, '#0f172a');
-      rect(px - 13, py - 20, 26, 6, ent.onLunch ? '#b45309' : '#0f766e');
+      rect(px - 16, py - 21, 32, 8, '#0f172a');
+      rect(px - 15, py - 20, 30, 6, ent.onLunch ? '#b45309' : '#0f766e');
       ctx.fillStyle = '#fff'; ctx.font = 'bold 5.5px monospace'; ctx.textAlign = 'center';
-      ctx.fillText(ent.onLunch ? 'LUNCH' : 'MAYA', px, py - 15);
+      ctx.fillText(ent.onLunch ? 'LUNCH' : 'ZAYLIE', px, py - 15);
     } else if (ent.coffeeBoost > 0) {
       softGlow(px, py, 24, 'rgba(103,232,249,0.28)');
     }
