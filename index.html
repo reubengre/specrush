@@ -1,0 +1,2380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>SPEC-RUSH: Deer Park HD-2D</title>
+<style>
+  :root {
+    --ss-green: #007a4b;
+    --ss-green-bright: #34d399;
+    --ss-green-dark: #07291c;
+    --ss-bg: #0c1411;
+    --ss-panel: #13211c;
+    --ss-border: #4ade80;
+    --ss-cream: #f8f5ec;
+    --ss-gold: #ffd166;
+    --ss-red: #ff5c77;
+    --ss-blue: #67e8f9;
+    --ss-purple: #d8b4fe;
+    --ss-font: "Courier New", Courier, ui-monospace, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--ss-bg);
+    color: var(--ss-cream);
+    font-family: var(--ss-font);
+    font-weight: 700;
+    touch-action: manipulation;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+    max-width: 1060px;
+    margin: 0 auto;
+    position: relative;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(52, 211, 153, 0.14), transparent 55%),
+      var(--ss-bg);
+  }
+
+  /* Top HUD */
+  #hud {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    padding: 6px 8px;
+    background: linear-gradient(180deg, #0b3b28 0%, #072318 100%);
+    border-bottom: 3px solid var(--ss-border);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  .hud-pill {
+    background: rgba(8, 22, 16, 0.9);
+    border: 2px solid var(--ss-green-bright);
+    padding: 3px 7px;
+    font-size: 12px;
+    line-height: 1.1;
+    white-space: nowrap;
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.4);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .hud-money { color: var(--ss-gold); border-color: var(--ss-gold); }
+  .hud-time { color: var(--ss-cream); }
+  .hud-hearts { color: var(--ss-red); letter-spacing: 1px; border-color: #fb7185; }
+  .hud-streak { color: var(--ss-blue); border-color: var(--ss-blue); }
+
+  .hud-btn {
+    background: var(--ss-green);
+    color: var(--ss-cream);
+    border: 2px solid var(--ss-cream);
+    box-shadow: 0 2px 0 #04140d;
+    padding: 4px 7px;
+    font-family: var(--ss-font);
+    font-weight: 900;
+    font-size: 11px;
+    cursor: pointer;
+    line-height: 1.1;
+  }
+
+  .hud-btn.off {
+    opacity: 0.5;
+    background: #23332d;
+  }
+
+  .hud-btn:active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+
+  /* Event Alert Banner */
+  #banner {
+    position: absolute;
+    top: 46px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-16px);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 18;
+    background: #1a1222;
+    border: 3px solid var(--ss-gold);
+    color: var(--ss-gold);
+    padding: 5px 12px;
+    font-size: 12px;
+    letter-spacing: 0.3px;
+    text-align: center;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+    transition: opacity 0.2s steps(4), transform 0.2s steps(4);
+  }
+
+  #banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #banner.bad { border-color: var(--ss-red); color: #ffe0e6; background: #3d0f1d; }
+  #banner.good { border-color: #6ee7b7; color: #e4fff3; background: #0d3a27; }
+  #banner.karen { border-color: var(--ss-purple); color: #f6ebff; background: #2f1244; }
+  #banner.lunch { border-color: #fbbf24; color: #fff4d1; background: #3b280b; }
+
+  /* Canvas stage */
+  #stage {
+    flex: 1 1 auto;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 6px;
+    min-height: 0;
+  }
+
+  #gameCanvas {
+    display: block;
+    background: #1a2420;
+    border: 4px solid var(--ss-green-bright);
+    box-shadow:
+      0 0 0 3px #06100c,
+      0 12px 34px rgba(0, 0, 0, 0.7),
+      0 0 24px rgba(52, 211, 153, 0.18);
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  /* Bottom interactive action tray */
+  #tray {
+    flex-shrink: 0;
+    background: linear-gradient(180deg, #162822 0%, #0f1c17 100%);
+    border-top: 3px solid var(--ss-border);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    min-height: 78px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    z-index: 10;
+  }
+
+  #hintLine {
+    font-size: 12px;
+    color: #d1fae5;
+    text-align: center;
+    line-height: 1.25;
+    min-height: 16px;
+  }
+
+  #actionButtons {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .act-btn {
+    font-family: var(--ss-font);
+    font-weight: 900;
+    font-size: 12px;
+    padding: 8px 10px;
+    border: 3px solid #f8f5ec;
+    background: var(--ss-green);
+    color: #fff;
+    box-shadow: 0 3px 0 #05160e;
+    cursor: pointer;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    max-width: 175px;
+  }
+
+  .act-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #05160e; }
+  .act-btn.drop { background: #475569; border-color: #e2e8f0; color: #f8fafc; max-width: 115px; }
+  .act-btn.lunch { background: #b45309; border-color: #fde68a; color: #fffbeb; max-width: 145px; }
+  .act-btn.addon { background: #1e3a4c; border-color: #7dd3fc; color: #e0f2fe; font-size: 11px; padding: 6px 7px; max-width: 116px; }
+  .act-btn.addon.needed { border-color: var(--ss-gold); background: #45340d; color: var(--ss-gold); }
+  .act-btn.addon.selected { background: var(--ss-green-bright); color: #052e1c; border-color: #fff; }
+  .act-btn.confirm { background: #eab308; color: #161408; border-color: #fef9c3; max-width: 150px; }
+  .act-btn.danger { background: #be123c; border-color: #fecdd3; color: #fff; }
+  .act-btn.karen { background: #7e22ce; border-color: #f3e8ff; color: #fff; }
+
+  /* Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(6, 14, 11, 0.84);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    z-index: 30;
+  }
+
+  .overlay.hidden { display: none; }
+
+  .card {
+    width: 100%;
+    max-width: 460px;
+    background: linear-gradient(180deg, #162b23 0%, #0f1f19 100%);
+    border: 4px solid var(--ss-border);
+    box-shadow: 0 0 0 4px #06100c, 0 18px 40px rgba(0, 0, 0, 0.78);
+    padding: 16px;
+    text-align: center;
+  }
+
+  .title-badge {
+    display: inline-block;
+    background: var(--ss-green);
+    color: #fff;
+    border: 2px solid #fff;
+    padding: 3px 10px;
+    font-size: 11px;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: 25px;
+    line-height: 1.08;
+    color: var(--ss-gold);
+    text-shadow: 3px 3px 0 #07261a;
+    letter-spacing: 1px;
+  }
+
+  .subtitle {
+    margin: 0 0 10px;
+    font-size: 12px;
+    color: #a7f3d0;
+  }
+
+  .steps-box {
+    background: #0b1914;
+    border: 2px solid #2b7a55;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    font-size: 11px;
+    line-height: 1.5;
+    text-align: left;
+    color: #ecfdf5;
+  }
+
+  .shift-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .shift-btn {
+    font-family: var(--ss-font);
+    font-weight: 900;
+    font-size: 11px;
+    padding: 8px 6px;
+    background: #0c2119;
+    color: #e4f7ec;
+    border: 2px solid #2f8b5d;
+    cursor: pointer;
+    line-height: 1.25;
+  }
+
+  .shift-btn.active {
+    background: var(--ss-green);
+    border-color: var(--ss-gold);
+    color: #fff;
+    box-shadow: 0 0 0 2px #09130f;
+  }
+
+  .primary-btn {
+    width: 100%;
+    font-family: var(--ss-font);
+    font-weight: 900;
+    font-size: 16px;
+    padding: 11px 14px;
+    background: var(--ss-gold);
+    color: #102018;
+    border: 3px solid #fff;
+    box-shadow: 0 4px 0 #705506;
+    cursor: pointer;
+    letter-spacing: 0.8px;
+  }
+
+  .primary-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #705506; }
+
+  .receipt-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 10px 0 12px;
+  }
+
+  .stat-cell {
+    background: #0b1712;
+    border: 2px solid #2a6c4c;
+    padding: 6px;
+    font-size: 11px;
+  }
+
+  .stat-val { font-size: 17px; color: var(--ss-gold); margin-top: 2px; }
+  .stars { font-size: 28px; letter-spacing: 6px; margin: 4px 0 8px; color: var(--ss-gold); text-shadow: 2px 2px 0 #07261a; }
+  .row-btns { display: flex; gap: 8px; }
+
+  @media (max-width: 520px) {
+    .hud-pill { font-size: 10px; padding: 3px 5px; }
+    .hud-btn { font-size: 10px; padding: 4px 5px; }
+    h1 { font-size: 21px; }
+    #tray { padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); min-height: 70px; }
+    .act-btn { font-size: 11px; padding: 6px 7px; min-height: 36px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div class="hud-pill hud-money" id="hudMoney">$0</div>
+      <div class="hud-pill hud-hearts" id="hudHearts">&#9829;&#9829;&#9829;</div>
+      <div class="hud-pill hud-streak" id="hudStreak">x1</div>
+    </div>
+    <div class="hud-group">
+      <div class="hud-pill hud-time" id="hudTime">2:00</div>
+      <button class="hud-btn" id="btnBgm" title="Toggle 8-bit Music">BGM</button>
+      <button class="hud-btn" id="btnMute" title="Toggle SFX">SFX</button>
+      <button class="hud-btn" id="btnPause" title="Pause">II</button>
+    </div>
+  </div>
+
+  <!-- Event Alert Banner -->
+  <div id="banner"></div>
+
+  <!-- HD-2D Pixel Canvas Stage -->
+  <div id="stage">
+    <canvas id="gameCanvas" width="480" height="384"></canvas>
+  </div>
+
+  <!-- Mobile-first Bottom Action Tray -->
+  <div id="tray">
+    <div id="hintLine">Tap a walk-in near the front glasses area to begin!</div>
+    <div id="actionButtons"></div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay" id="titleOverlay">
+    <div class="card">
+      <div class="title-badge">BRIMBANK CENTRAL &bull; SHOP ET72 &bull; HD-2D</div>
+      <h1>SPEC-RUSH<br>DEER PARK</h1>
+      <p class="subtitle">Elliot-Style Pixel Lighting &bull; Co-Op AI Teammate &bull; 8-Bit BGM</p>
+      <div class="steps-box">
+        <div>1. <b>ENTRANCE / GLASSES</b>: Book &amp; pick frames at the front desk</div>
+        <div>2. <b>STAFF ROOM (Left)</b>: Coffee &amp; lunch breaks for speed boosts!</div>
+        <div>3. <b>PRE-TEST &amp; OPTOM (Back)</b>: Puff/OCT scan &rarr; real eye test</div>
+        <div>4. <b>DISPENSE ZONE (Right)</b>: Behind wall &mdash; 4 desks for add-ons!</div>
+        <div style="margin-top:4px;color:#ffd166;">&bull; Maya helps run the floor &bull; Tap <b>DROP</b> anytime to let go</div>
+        <div style="color:#fda4af;">! Stop Junkies &amp; Karens &bull; High-five Cute Kids!</div>
+      </div>
+      <div class="shift-grid" id="shiftGrid">
+        <button class="shift-btn active" data-shift="0">SHIFT 1<br>QUIET TUE</button>
+        <button class="shift-btn" data-shift="1">SHIFT 2<br>SAT RUSH</button>
+        <button class="shift-btn" data-shift="2">SHIFT 3<br>THU LATE</button>
+        <button class="shift-btn" data-shift="3">ENDLESS<br>BRIMBANK</button>
+      </div>
+      <button class="primary-btn" id="btnStart">START SHIFT</button>
+      <div style="margin-top:8px;font-size:11px;color:#86efac;" id="bestScoreLine">BEST: $0</div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="card">
+      <h1>PAUSED</h1>
+      <p class="subtitle">Maya is holding the floor while you breathe.</p>
+      <div class="row-btns">
+        <button class="primary-btn" id="btnResume">RESUME</button>
+        <button class="act-btn danger" id="btnQuit" style="flex:0 0 110px;">MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End / Receipt Overlay -->
+  <div class="overlay hidden" id="endOverlay">
+    <div class="card">
+      <div class="title-badge" id="endBadge">SHIFT COMPLETE</div>
+      <h1 id="endTitle">DEER PARK RECEIPT</h1>
+      <div class="stars" id="endStars">&#9733;&#9733;&#9733;</div>
+      <div class="receipt-stats">
+        <div class="stat-cell">TOTAL SALES<div class="stat-val" id="resMoney">$0</div></div>
+        <div class="stat-cell">CUSTOMERS<div class="stat-val" id="resServed">0</div></div>
+        <div class="stat-cell">EVENTS / BREAKS<div class="stat-val" id="resEvents">0</div></div>
+        <div class="stat-cell">BEST EVER<div class="stat-val" id="resBest">$0</div></div>
+      </div>
+      <div class="row-btns">
+        <button class="primary-btn" id="btnAgain">PLAY AGAIN</button>
+        <button class="act-btn" id="btnNext" style="display:none;max-width:140px;">NEXT SHIFT</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // Spacious 20x16 HD-2D grid (24px logical tile -> 480x384 crisp pixel canvas)
+  const COLS = 20;
+  const ROWS = 16;
+  const TILE = 24;
+  const W = COLS * TILE; // 480
+  const H = ROWS * TILE; // 384
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  // DOM refs
+  const hudMoney = document.getElementById('hudMoney');
+  const hudHearts = document.getElementById('hudHearts');
+  const hudStreak = document.getElementById('hudStreak');
+  const hudTime = document.getElementById('hudTime');
+  const btnBgm = document.getElementById('btnBgm');
+  const btnMute = document.getElementById('btnMute');
+  const btnPause = document.getElementById('btnPause');
+  const banner = document.getElementById('banner');
+  const hintLine = document.getElementById('hintLine');
+  const actionButtons = document.getElementById('actionButtons');
+  const titleOverlay = document.getElementById('titleOverlay');
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const endOverlay = document.getElementById('endOverlay');
+  const btnStart = document.getElementById('btnStart');
+  const btnResume = document.getElementById('btnResume');
+  const btnQuit = document.getElementById('btnQuit');
+  const btnAgain = document.getElementById('btnAgain');
+  const btnNext = document.getElementById('btnNext');
+  const bestScoreLine = document.getElementById('bestScoreLine');
+  const shiftGrid = document.getElementById('shiftGrid');
+
+  function loadBest() {
+    try { return parseInt(localStorage.getItem('specrush_dp_hd2d_best') || '0', 10) || 0; }
+    catch (e) { return 0; }
+  }
+  function saveBest(val) {
+    try { if (val > loadBest()) localStorage.setItem('specrush_dp_hd2d_best', String(val)); }
+    catch (e) {}
+  }
+
+  let bestScore = loadBest();
+  bestScoreLine.textContent = `BEST: $${bestScore}`;
+
+  // ================= 8-BIT WEB AUDIO (SFX + UPBEAT BGM!) =================
+  let audioCtx = null;
+  let sfxMuted = false;
+  let bgmEnabled = true;
+  let bgmTimer = null;
+  let bgmStep = 0;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function tone(freq, dur, type = 'square', gainVal = 0.05, slideTo = null) {
+    if (sfxMuted) return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + dur);
+    g.gain.setValueAtTime(gainVal, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  }
+
+  // Soft 8-bit chiptune background groove (melody + bass + gentle hi-hat)
+  const NOTE = {
+    C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392.0, A4: 440.0, B4: 493.9,
+    C5: 523.3, D5: 587.3, E5: 659.3, G5: 784.0,
+    C3: 130.8, D3: 146.8, E3: 164.8, F3: 174.6, G3: 196.0, A3: 220.0, R: 0
+  };
+  const BGM_MELODY = [
+    NOTE.E5, NOTE.R, NOTE.C5, NOTE.D5, NOTE.E5, NOTE.R, NOTE.G5, NOTE.R,
+    NOTE.F4, NOTE.A4, NOTE.C5, NOTE.R, NOTE.D5, NOTE.C5, NOTE.B4, NOTE.R,
+    NOTE.C5, NOTE.R, NOTE.E5, NOTE.D5, NOTE.C5, NOTE.A4, NOTE.G4, NOTE.R,
+    NOTE.A4, NOTE.C5, NOTE.D5, NOTE.E5, NOTE.D5, NOTE.R, NOTE.G4, NOTE.R
+  ];
+  const BGM_BASS = [
+    NOTE.C3, NOTE.R, NOTE.G3, NOTE.R, NOTE.C3, NOTE.R, NOTE.G3, NOTE.R,
+    NOTE.F3, NOTE.R, NOTE.C3, NOTE.R, NOTE.G3, NOTE.R, NOTE.D3, NOTE.R,
+    NOTE.A3, NOTE.R, NOTE.E3, NOTE.R, NOTE.F3, NOTE.R, NOTE.C3, NOTE.R,
+    NOTE.F3, NOTE.R, NOTE.G3, NOTE.R, NOTE.G3, NOTE.R, NOTE.C3, NOTE.R
+  ];
+
+  function bgmTick() {
+    if (!bgmEnabled || state !== 'playing') return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const idx = bgmStep % BGM_MELODY.length;
+    const mel = BGM_MELODY[idx];
+    const bas = BGM_BASS[idx];
+
+    if (mel > 0) {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = 'square';
+      o.frequency.setValueAtTime(mel, now);
+      g.gain.setValueAtTime(0.022, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      o.connect(g); g.connect(ac.destination);
+      o.start(now); o.stop(now + 0.15);
+    }
+    if (bas > 0) {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(bas, now);
+      g.gain.setValueAtTime(0.045, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      o.connect(g); g.connect(ac.destination);
+      o.start(now); o.stop(now + 0.19);
+    }
+    // Subtle retro off-beat hi-hat noise click
+    if (idx % 2 === 1) {
+      const bufSize = Math.floor(ac.sampleRate * 0.025);
+      const buf = ac.createBuffer(1, bufSize, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.012, now);
+      src.connect(g); g.connect(ac.destination);
+      src.start(now);
+    }
+    bgmStep++;
+  }
+
+  function startBgm() {
+    if (bgmTimer) clearInterval(bgmTimer);
+    bgmTimer = setInterval(bgmTick, 175); // ~170 BPM bouncy 8-bit groove
+  }
+  function stopBgm() {
+    if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  }
+
+  const sfx = {
+    tap: () => tone(520, 0.045, 'square', 0.04, 680),
+    drop: () => tone(380, 0.06, 'triangle', 0.05, 220),
+    pick: () => { tone(440, 0.06, 'square', 0.05); setTimeout(() => tone(660, 0.07, 'square', 0.05), 55); },
+    puff: () => { tone(220, 0.08, 'sawtooth', 0.05, 80); setTimeout(() => tone(880, 0.06, 'triangle', 0.05), 80); },
+    ding: () => { tone(784, 0.09, 'square', 0.05); setTimeout(() => tone(1046, 0.14, 'square', 0.055), 85); },
+    cash: () => {
+      tone(659, 0.07, 'square', 0.055);
+      setTimeout(() => tone(880, 0.07, 'square', 0.055), 60);
+      setTimeout(() => tone(1318, 0.16, 'square', 0.06), 120);
+    },
+    lunch: () => {
+      tone(440, 0.08, 'triangle', 0.06);
+      setTimeout(() => tone(554, 0.08, 'triangle', 0.06), 80);
+      setTimeout(() => tone(659, 0.14, 'triangle', 0.06), 160);
+    },
+    angry: () => tone(170, 0.16, 'sawtooth', 0.06, 110),
+    karen: () => { tone(560, 0.09, 'sawtooth', 0.05, 310); setTimeout(() => tone(480, 0.14, 'sawtooth', 0.05, 220), 95); },
+    junkie: () => { tone(280, 0.07, 'sawtooth', 0.06, 120); setTimeout(() => tone(190, 0.1, 'square', 0.06, 90), 75); },
+    kid: () => {
+      tone(523, 0.07, 'triangle', 0.07);
+      setTimeout(() => tone(659, 0.07, 'triangle', 0.07), 65);
+      setTimeout(() => tone(784, 0.07, 'triangle', 0.07), 130);
+      setTimeout(() => tone(1046, 0.16, 'triangle', 0.075), 195);
+    },
+    broom: () => tone(310, 0.06, 'triangle', 0.05, 520),
+    err: () => tone(180, 0.12, 'square', 0.05, 130),
+    fanfare: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.14, 'square', 0.055), i * 110))
+  };
+
+  // Shift configurations
+  const SHIFTS = [
+    { name: 'SHIFT 1: QUIET TUE', duration: 120, spawnInterval: 10.0, maxCustomers: 5, optom2: false, eventInterval: 20, starGoals: [500, 900, 1400], patienceRate: 0.65 },
+    { name: 'SHIFT 2: SAT RUSH', duration: 130, spawnInterval: 7.5, maxCustomers: 6, optom2: true, eventInterval: 15, starGoals: [850, 1400, 2000], patienceRate: 0.82 },
+    { name: 'SHIFT 3: THU LATE', duration: 140, spawnInterval: 6.2, maxCustomers: 7, optom2: true, eventInterval: 12.5, starGoals: [1150, 1800, 2500], patienceRate: 0.96 },
+    { name: 'ENDLESS BRIMBANK', duration: 9999, spawnInterval: 7.2, maxCustomers: 7, optom2: true, eventInterval: 14, starGoals: [900, 1600, 2500], patienceRate: 0.80, endless: true }
+  ];
+
+  const ADDONS = [
+    { id: 'THIN', label: 'THIN', price: 40 },
+    { id: 'UV', label: 'UV+', price: 30 },
+    { id: 'POLAR', label: 'POLAR', price: 50 },
+    { id: 'BLUE', label: 'BLUE', price: 35 }
+  ];
+
+  const FRAME_TYPES = ['ROUND', 'SQUARE', 'CAT', 'SUN'];
+  const KAREN_QUOTES = ['2-FOR-1 WAS $1 OFF!', 'I KNOW THE MANAGER!', 'IS THE PUFF VEGAN?', 'THESE WORK TOO WELL!', 'CHECK MY RECEIPT!'];
+  const KID_QUOTES = ['WHOA COOL SPECS!', 'PUFF TICKLED!', 'HIGH FIVE!', 'BEST STORE!'];
+  const JUNKIE_QUOTES = ['OI FREE SUNNIES!', '*BUMPS DISPLAY*', 'WHO TOOK MY SPECS?!'];
+
+  // Accurate Specsavers Deer Park layout (per user description!):
+  // - Entrance + Glasses display area: bottom-center (Cols 6-12, Rows 10-15)
+  // - Front Desk: Cols 7-11, Row 10.6
+  // - Back / Staff Room: JUST LEFT of front desk (Cols 0-5, Rows 6-14)
+  // - Pre-Test & Optom Rooms: BEHIND staff room along back wall (Cols 0-12, Rows 0-4)
+  // - Wall on RIGHT side of glasses area (Col 13, Rows 9-15)
+  // - Large Dispense Desks area BEHIND/RIGHT of that wall (Cols 14-19, Rows 5-14) -> 4 Desks!
+  const STATIONS = {
+    entrance: { x: 9.2, y: 14.3, label: 'BRIMBANK MALL' },
+    reception: { id: 'reception', x: 9.2, y: 10.7, standX: 9.2, standY: 9.5, label: 'FRONT DESK' },
+    staffroom: { id: 'staffroom', x: 2.8, y: 10.2, standX: 3.1, standY: 11.4, label: 'STAFF ROOM' },
+    coffee: { id: 'coffee', x: 1.5, y: 7.7, standX: 2.2, standY: 8.6, label: 'COFFEE' },
+    pretest: { id: 'pretest', x: 2.6, y: 2.3, standX: 2.6, standY: 3.4, chairX: 2.6, chairY: 2.1, label: 'PRE-TEST' },
+    optom1: { id: 'optom1', x: 7.0, y: 2.3, standX: 7.0, standY: 3.4, chairX: 7.0, chairY: 2.0, label: 'OPTOM 1' },
+    optom2: { id: 'optom2', x: 11.2, y: 2.3, standX: 11.2, standY: 3.4, chairX: 11.2, chairY: 2.0, label: 'OPTOM 2' },
+    desk1: { id: 'desk1', x: 16.0, y: 6.2, standX: 14.8, standY: 6.2, chairX: 16.9, chairY: 6.2, label: 'DESK 1' },
+    desk2: { id: 'desk2', x: 16.0, y: 8.6, standX: 14.8, standY: 8.6, chairX: 16.9, chairY: 8.6, label: 'DESK 2' },
+    desk3: { id: 'desk3', x: 16.0, y: 11.0, standX: 14.8, standY: 11.0, chairX: 16.9, chairY: 11.0, label: 'DESK 3' },
+    desk4: { id: 'desk4', x: 16.0, y: 13.4, standX: 14.8, standY: 13.4, chairX: 16.9, chairY: 13.4, label: 'DESK 4' }
+  };
+
+  // Game state
+  let selectedShift = 0;
+  let state = 'title';
+  let timeLeft = 120;
+  let money = 0;
+  let hearts = 3;
+  let streak = 1;
+  let servedCount = 0;
+  let eventsHandled = 0;
+  let spawnTimer = 1.0;
+  let eventTimer = 15;
+  let globalTime = 0;
+  let nextCustId = 1;
+  let rafId = null;
+  let lastFrame = 0;
+  let bannerTimer = 0;
+  let screenShake = 0;
+
+  // Player
+  const player = {
+    x: 9.2, y: 8.8, tx: 9.2, ty: 8.8,
+    speed: 7.2,
+    bob: 0,
+    carryingId: null,
+    targetAction: null,
+    energy: 100,
+    coffeeBoost: 0
+  };
+
+  // Second Employee (AI Co-Worker Maya!)
+  const coworker = {
+    name: 'MAYA',
+    x: 11.6, y: 8.6, tx: 11.6, ty: 8.6,
+    speed: 4.5,
+    bob: 0,
+    carryingId: null,
+    energy: 95,
+    onLunch: false,
+    lunchTimer: 0,
+    stateLabel: 'HELPING',
+    thinkTimer: 0.4,
+    task: null // { type, id, stage }
+  };
+
+  let customers = [];
+  let specials = [];
+  let messes = [];
+  let floaters = [];
+  let particles = [];
+  let dustMotes = [];
+  let selectedAddons = new Set();
+  let activeDeskCustomerId = null;
+
+  // Seed sunlit HD-2D dust motes
+  for (let i = 0; i < 24; i++) {
+    dustMotes.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      vx: 3 + Math.random() * 6,
+      vy: -2 + Math.random() * 4,
+      r: Math.random() > 0.65 ? 2 : 1,
+      a: 0.15 + Math.random() * 0.35
+    });
+  }
+
+  // Keyboard support
+  const keys = {};
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    if (k === ' ' && state === 'playing') { e.preventDefault(); interactNearest(); }
+    if (k === 'q' && state === 'playing') { dropCustomer(); }
+    if (k === 'escape' && (state === 'playing' || state === 'paused')) togglePause();
+  });
+  window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+  function resizeCanvas() {
+    const stage = document.getElementById('stage');
+    const availW = Math.max(240, stage.clientWidth - 10);
+    const availH = Math.max(192, stage.clientHeight - 10);
+    const aspect = W / H;
+    let drawW = availW;
+    let drawH = drawW / aspect;
+    if (drawH > availH) {
+      drawH = availH;
+      drawW = drawH * aspect;
+    }
+    canvas.style.width = `${Math.floor(drawW)}px`;
+    canvas.style.height = `${Math.floor(drawH)}px`;
+    canvas.width = W;
+    canvas.height = H;
+    ctx.imageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function showBanner(text, kind = 'info', dur = 2.8) {
+    banner.textContent = text;
+    banner.className = 'show ' + kind;
+    bannerTimer = dur;
+  }
+
+  function addFloater(x, y, text, color = '#ffd166', life = 1.2) {
+    floaters.push({ x, y, text, color, life, maxLife: life });
+  }
+
+  function spawnParticles(x, y, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const sp = 0.8 + Math.random() * 2.4;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 0.8,
+        color,
+        life: 0.42 + Math.random() * 0.35,
+        size: Math.random() > 0.5 ? 3 : 2
+      });
+    }
+  }
+
+  function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
+
+  const HAIR_COLS = ['#2c1b18', '#5c3824', '#c9933b', '#8d2b24', '#4b4e57', '#d9d9d9'];
+  const SHIRT_COLS = ['#3b82f6', '#ec4899', '#f97316', '#8b5cf6', '#10b981', '#ef4444', '#0284c7', '#eab308'];
+  const SKIN_COLS = ['#f1c27d', '#ffdbac', '#e0ac69', '#c68642', '#8d5524'];
+
+  function cleanRoomRefs() {
+    // Guarantee no customer claims a closed or duplicate room
+    const used = new Set();
+    for (const c of customers) {
+      if (c.stage === 'LEAVING' || c.stage === 'FRONT_WAIT' || c.stage === 'FRONT_READY') {
+        c.room = null;
+      } else if (c.room) {
+        if (used.has(c.room)) c.room = null;
+        else used.add(c.room);
+      }
+    }
+  }
+
+  function spawnCustomer() {
+    const sh = SHIFTS[selectedShift];
+    if (customers.length >= sh.maxCustomers) return;
+
+    const slots = [
+      { x: 7.4, y: 12.7 },
+      { x: 9.2, y: 12.9 },
+      { x: 11.0, y: 12.7 },
+      { x: 7.0, y: 14.0 },
+      { x: 11.2, y: 14.0 },
+      { x: 8.6, y: 13.7 },
+      { x: 10.1, y: 13.7 }
+    ];
+    let slot = slots.find(s => !customers.some(c => dist(c.x, c.y, s.x, s.y) < 0.85 && c.stage === 'FRONT_WAIT'));
+    if (!slot) slot = slots[0];
+
+    const numAddons = selectedShift === 0 ? 1 : (Math.random() < 0.58 ? 2 : 1);
+    const pool = [...ADDONS];
+    const wanted = [];
+    for (let i = 0; i < numAddons; i++) {
+      wanted.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
+    }
+
+    const frontTask = Math.random() < 0.5 ? 'BOOK' : 'FRAMES';
+    customers.push({
+      id: nextCustId++,
+      x: 9.2, y: 15.6,
+      tx: slot.x, ty: slot.y,
+      stage: 'FRONT_WAIT',
+      frontTask,
+      frame: FRAME_TYPES[Math.floor(Math.random() * FRAME_TYPES.length)],
+      wantedAddons: wanted,
+      patience: 100,
+      maxPatience: 100,
+      progress: 0,
+      room: null,
+      heldBy: null, // 'player' | 'coworker' | null
+      skin: SKIN_COLS[Math.floor(Math.random() * SKIN_COLS.length)],
+      hair: HAIR_COLS[Math.floor(Math.random() * HAIR_COLS.length)],
+      shirt: SHIRT_COLS[Math.floor(Math.random() * SHIRT_COLS.length)],
+      hasGlasses: false,
+      bob: Math.random() * 6
+    });
+    addFloater(9.2, 13.6, frontTask === 'BOOK' ? 'APPT?' : 'FRAMES?', '#ffffff', 1.1);
+  }
+
+  function spawnSpecialEvent() {
+    if (specials.length >= 1) return;
+    const r = Math.random();
+    let kind = 'KAREN';
+    if (selectedShift === 0) kind = r < 0.45 ? 'KID' : (r < 0.78 ? 'KAREN' : 'JUNKIE');
+    else kind = r < 0.34 ? 'JUNKIE' : (r < 0.68 ? 'KAREN' : 'KID');
+
+    if (kind === 'JUNKIE') {
+      specials.push({
+        id: nextCustId++, kind: 'JUNKIE',
+        x: 9.2, y: 15.4, tx: 7.4 + Math.random() * 3.5, ty: 11.8 + Math.random() * 1.4,
+        tapsLeft: 3, timer: 22, messTimer: 3.5,
+        quote: JUNKIE_QUOTES[Math.floor(Math.random() * JUNKIE_QUOTES.length)], bob: 0
+      });
+      sfx.junkie();
+      screenShake = 6;
+      showBanner('! JUNKIE AT GLASSES AREA ! TAP TO ESCORT OUT', 'bad', 3.4);
+    } else if (kind === 'KAREN') {
+      specials.push({
+        id: nextCustId++, kind: 'KAREN',
+        x: 9.2, y: 15.4, tx: 9.5, ty: 11.6,
+        tapsLeft: 3, timer: 23, drainTimer: 1.8,
+        quote: KAREN_QUOTES[Math.floor(Math.random() * KAREN_QUOTES.length)], bob: 0
+      });
+      sfx.karen();
+      showBanner('! KAREN ALERT ! TAP TO CALM HER DOWN', 'karen', 3.4);
+    } else {
+      specials.push({
+        id: nextCustId++, kind: 'KID',
+        x: 9.2, y: 15.4, tx: 8.4 + Math.random() * 2.5, ty: 12.1,
+        tapsLeft: 1, timer: 16,
+        quote: KID_QUOTES[Math.floor(Math.random() * KID_QUOTES.length)], bob: 0
+      });
+      sfx.kid();
+      showBanner('CUTE KID IN STORE! TAP FOR SMILE BOOST', 'good', 3.2);
+    }
+  }
+
+  function isPretestFree() { return !customers.some(c => c.room === 'pretest'); }
+  function findFreeOptom() {
+    if (!customers.some(c => c.room === 'optom1')) return 'optom1';
+    if (SHIFTS[selectedShift].optom2 && !customers.some(c => c.room === 'optom2')) return 'optom2';
+    return null;
+  }
+  function findFreeDesk() {
+    for (const d of ['desk1', 'desk2', 'desk3', 'desk4']) {
+      if (!customers.some(c => c.room === d)) return d;
+    }
+    return null;
+  }
+
+  function getCarryCustomer() {
+    if (player.carryingId == null) return null;
+    const c = customers.find(x => x.id === player.carryingId);
+    if (!c || c.stage === 'LEAVING') { player.carryingId = null; return null; }
+    return c;
+  }
+
+  // CRITICAL BUG FIX: Always let player drop/release a customer cleanly!
+  function dropCustomer() {
+    const c = getCarryCustomer();
+    if (!c) return false;
+    c.heldBy = null;
+    // Place safely on open floor near player
+    c.x = Math.max(1.4, Math.min(COLS - 1.4, player.x));
+    c.y = Math.max(3.6, Math.min(ROWS - 1.5, player.y + 0.55));
+    c.tx = c.x;
+    c.ty = c.y;
+    player.carryingId = null;
+    player.targetAction = null;
+    sfx.drop();
+    addFloater(c.x, c.y - 0.65, 'WAITING HERE', '#e2e8f0', 0.85);
+    renderTray();
+    return true;
+  }
+
+  function pickUpCustomer(c, byWho = 'player') {
+    if (!c || c.stage === 'LEAVING') return;
+    if (byWho === 'player') {
+      if (player.carryingId === c.id) return;
+      // Release previous person cleanly if switching!
+      if (player.carryingId != null) dropCustomer();
+      if (c.heldBy === 'coworker') {
+        coworker.carryingId = null;
+        coworker.task = null;
+      }
+      c.heldBy = 'player';
+      c.room = null;
+      player.carryingId = c.id;
+    } else {
+      if (c.heldBy === 'player') return;
+      c.heldBy = 'coworker';
+      c.room = null;
+      coworker.carryingId = c.id;
+    }
+  }
+
+  function startShift(shiftIdx) {
+    selectedShift = shiftIdx;
+    const sh = SHIFTS[shiftIdx];
+    timeLeft = sh.duration;
+    money = 0;
+    hearts = 3;
+    streak = 1;
+    servedCount = 0;
+    eventsHandled = 0;
+    spawnTimer = 0.5;
+    eventTimer = sh.eventInterval * 0.72;
+    customers = [];
+    specials = [];
+    messes = [];
+    floaters = [];
+    particles = [];
+    selectedAddons.clear();
+    activeDeskCustomerId = null;
+
+    player.x = 9.2; player.y = 8.8; player.tx = 9.2; player.ty = 8.8;
+    player.carryingId = null; player.targetAction = null;
+    player.energy = 100; player.coffeeBoost = 0;
+
+    coworker.x = 11.6; coworker.y = 8.6; coworker.tx = 11.6; coworker.ty = 8.6;
+    coworker.carryingId = null; coworker.energy = 90;
+    coworker.onLunch = false; coworker.lunchTimer = 0; coworker.task = null;
+
+    state = 'playing';
+    titleOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+
+    ensureAudio();
+    startBgm();
+    sfx.ding();
+    showBanner(sh.name + ' - OPEN!', 'good', 2.4);
+    spawnCustomer();
+    updateHUD();
+    renderTray();
+  }
+
+  function togglePause() {
+    if (state === 'playing') {
+      state = 'paused';
+      pauseOverlay.classList.remove('hidden');
+    } else if (state === 'paused') {
+      state = 'playing';
+      pauseOverlay.classList.add('hidden');
+      lastFrame = performance.now();
+    }
+  }
+
+  function endShift(reason) {
+    state = 'ended';
+    stopBgm();
+    saveBest(money);
+    bestScore = loadBest();
+    const sh = SHIFTS[selectedShift];
+    let stars = 0;
+    if (money >= sh.starGoals[0]) stars = 1;
+    if (money >= sh.starGoals[1]) stars = 2;
+    if (money >= sh.starGoals[2]) stars = 3;
+
+    document.getElementById('endBadge').textContent = reason === 'hearts' ? 'STORE OVERWHELMED' : 'SHIFT COMPLETE';
+    document.getElementById('endTitle').textContent = sh.name;
+    document.getElementById('endStars').innerHTML =
+      '&#9733;'.repeat(stars) + '<span style="opacity:0.25;">' + '&#9733;'.repeat(3 - stars) + '</span>';
+    document.getElementById('resMoney').textContent = `$${money}`;
+    document.getElementById('resServed').textContent = String(servedCount);
+    document.getElementById('resEvents').textContent = String(eventsHandled);
+    document.getElementById('resBest').textContent = `$${bestScore}`;
+    btnNext.style.display = (selectedShift < 2 && reason !== 'hearts') ? 'inline-flex' : 'none';
+
+    sfx.fanfare();
+    endOverlay.classList.remove('hidden');
+    activeDeskCustomerId = null;
+    renderTray();
+  }
+
+  function updateHUD() {
+    hudMoney.textContent = `$${money}`;
+    hudHearts.innerHTML = '&#9829;'.repeat(Math.max(0, hearts)) +
+      '<span style="opacity:0.25;">' + '&#9829;'.repeat(Math.max(0, 3 - hearts)) + '</span>';
+    hudStreak.textContent = `x${streak}`;
+    if (SHIFTS[selectedShift].endless) {
+      hudTime.textContent = 'END';
+    } else {
+      const m = Math.floor(Math.max(0, timeLeft) / 60);
+      const s = Math.floor(Math.max(0, timeLeft) % 60);
+      hudTime.textContent = `${m}:${String(s).padStart(2, '0')}`;
+    }
+  }
+
+  function takePlayerCoffeeBreak() {
+    player.energy = 100;
+    player.coffeeBoost = 12;
+    eventsHandled += 1;
+    sfx.lunch();
+    spawnParticles(player.x, player.y - 0.3, '#fbbf24', 10);
+    addFloater(player.x, player.y - 0.85, 'FLAT WHITE BOOST!', '#fde68a', 1.4);
+    showBanner('COFFEE BREAK! +SPEED & ENERGY RESTORED', 'lunch', 2.4);
+    renderTray();
+  }
+
+  function executeArrivalAction() {
+    const act = player.targetAction;
+    if (!act) return;
+    player.targetAction = null;
+
+    if (act.type === 'COFFEE') {
+      takePlayerCoffeeBreak();
+      return;
+    }
+
+    if (act.type === 'MESS') {
+      const idx = messes.findIndex(m => m.id === act.id);
+      if (idx >= 0) {
+        const m = messes[idx];
+        messes.splice(idx, 1);
+        sfx.broom();
+        spawnParticles(m.x, m.y, '#34d399', 7);
+        addFloater(m.x, m.y - 0.5, 'TIDY +$15', '#67e8f9', 1.0);
+        money += 15;
+        updateHUD();
+      }
+      return;
+    }
+
+    if (act.type === 'SPECIAL') {
+      const sp = specials.find(s => s.id === act.id);
+      if (sp) handleSpecialTap(sp);
+      return;
+    }
+
+    if (act.type === 'CUSTOMER') {
+      const c = customers.find(x => x.id === act.id);
+      if (c) handleCustomerInteract(c);
+      return;
+    }
+
+    if (act.type === 'STATION') {
+      handleStationInteract(act.id);
+    }
+  }
+
+  function handleSpecialTap(sp) {
+    if (sp.kind === 'KID') {
+      sfx.kid();
+      spawnParticles(sp.x, sp.y - 0.4, '#ff77a8', 12);
+      spawnParticles(sp.x, sp.y - 0.4, '#ffd166', 8);
+      money += 40;
+      eventsHandled += 1;
+      for (const c of customers) c.patience = Math.min(c.maxPatience, c.patience + 28);
+      addFloater(sp.x, sp.y - 0.85, 'SMILE +$40 & PATIENCE!', '#6ee7b7', 1.6);
+      specials = specials.filter(s => s.id !== sp.id);
+      updateHUD();
+      renderTray();
+      return;
+    }
+
+    sp.tapsLeft -= 1;
+    screenShake = 3;
+    if (sp.kind === 'JUNKIE') {
+      sfx.junkie();
+      spawnParticles(sp.x, sp.y - 0.3, '#ff5c77', 6);
+      if (sp.tapsLeft <= 0) {
+        addFloater(sp.x, sp.y - 0.85, 'ESCORTED OUT +$35!', '#6ee7b7', 1.4);
+        money += 35;
+        eventsHandled += 1;
+        specials = specials.filter(s => s.id !== sp.id);
+      } else {
+        addFloater(sp.x, sp.y - 0.7, `OUT! (${sp.tapsLeft})`, '#ffd166', 0.7);
+      }
+    } else if (sp.kind === 'KAREN') {
+      sfx.tap();
+      spawnParticles(sp.x, sp.y - 0.3, '#d8b4fe', 6);
+      if (sp.tapsLeft <= 0) {
+        addFloater(sp.x, sp.y - 0.85, 'CALMED! +$45', '#6ee7b7', 1.4);
+        money += 45;
+        eventsHandled += 1;
+        specials = specials.filter(s => s.id !== sp.id);
+      } else {
+        addFloater(sp.x, sp.y - 0.7, `CALM! (${sp.tapsLeft})`, '#e9d5ff', 0.7);
+      }
+    }
+    updateHUD();
+    renderTray();
+  }
+
+  function handleCustomerInteract(c) {
+    if (c.stage === 'FRONT_WAIT') {
+      sfx.pick();
+      c.stage = 'FRONT_READY';
+      c.patience = Math.min(c.maxPatience, c.patience + 25);
+      spawnParticles(c.x, c.y - 0.3, '#34d399', 8);
+      addFloater(c.x, c.y - 0.75, c.frontTask === 'BOOK' ? 'BOOKED!' : `${c.frame}!`, '#ffd166', 1.0);
+      pickUpCustomer(c, 'player');
+      renderTray();
+      return;
+    }
+
+    if (c.stage === 'FRONT_READY' || c.stage === 'PRETEST_READY' || c.stage === 'OPTOM_READY') {
+      if (player.carryingId === c.id) {
+        // Clicking the person you're already holding drops them cleanly!
+        dropCustomer();
+        return;
+      }
+      sfx.tap();
+      pickUpCustomer(c, 'player');
+      renderTray();
+      return;
+    }
+
+    if (c.stage === 'PRETEST_BUSY') {
+      c.progress += 0.38;
+      sfx.puff();
+      spawnParticles(c.x, c.y - 0.4, '#67e8f9', 7);
+      addFloater(c.x, c.y - 0.7, 'PFFFSH!', '#67e8f9', 0.65);
+      if (c.progress >= 1) {
+        c.progress = 1;
+        c.stage = 'PRETEST_READY';
+        c.patience = Math.min(c.maxPatience, c.patience + 18);
+        sfx.ding();
+        addFloater(c.x, c.y - 0.85, 'OCT DONE!', '#6ee7b7', 1.1);
+      }
+      renderTray();
+      return;
+    }
+
+    if (c.stage === 'DESK_WAIT') {
+      sfx.tap();
+      activeDeskCustomerId = c.id;
+      selectedAddons.clear();
+      renderTray();
+      return;
+    }
+
+    if (c.stage === 'OPTOM_BUSY') {
+      addFloater(c.x, c.y - 0.7, 'TESTING...', '#e2f5eb', 0.6);
+      sfx.tap();
+    }
+  }
+
+  function handleStationInteract(stationId) {
+    const carry = getCarryCustomer();
+    if (!carry) {
+      const occ = customers.find(c => c.room === stationId);
+      if (occ) handleCustomerInteract(occ);
+      return;
+    }
+
+    if (stationId === 'pretest' && carry.stage === 'FRONT_READY') {
+      if (!isPretestFree()) {
+        sfx.err();
+        addFloater(STATIONS.pretest.x, STATIONS.pretest.y, 'PRE-TEST FULL!', '#ff5c77', 0.9);
+        return;
+      }
+      carry.room = 'pretest'; carry.heldBy = null;
+      carry.x = STATIONS.pretest.chairX; carry.y = STATIONS.pretest.chairY;
+      carry.tx = carry.x; carry.ty = carry.y;
+      carry.stage = 'PRETEST_BUSY'; carry.progress = 0.08;
+      player.carryingId = null;
+      sfx.puff();
+      addFloater(carry.x, carry.y - 0.7, 'TAP TO PUFF!', '#67e8f9', 1.1);
+      renderTray();
+      return;
+    }
+
+    if ((stationId === 'optom1' || stationId === 'optom2') && carry.stage === 'PRETEST_READY') {
+      if (stationId === 'optom2' && !SHIFTS[selectedShift].optom2) {
+        sfx.err(); addFloater(STATIONS.optom2.x, STATIONS.optom2.y, 'CLOSED!', '#ff5c77', 0.8); return;
+      }
+      if (customers.some(c => c.room === stationId)) {
+        sfx.err(); addFloater(STATIONS[stationId].x, STATIONS[stationId].y, 'OPTOM BUSY!', '#ff5c77', 0.9); return;
+      }
+      carry.room = stationId; carry.heldBy = null;
+      carry.x = STATIONS[stationId].chairX; carry.y = STATIONS[stationId].chairY;
+      carry.tx = carry.x; carry.ty = carry.y;
+      carry.stage = 'OPTOM_BUSY'; carry.progress = 0;
+      player.carryingId = null;
+      sfx.pick();
+      addFloater(carry.x, carry.y - 0.7, 'REAL TEST!', '#ffd166', 1.0);
+      renderTray();
+      return;
+    }
+
+    if (stationId.startsWith('desk') && carry.stage === 'OPTOM_READY') {
+      if (customers.some(c => c.room === stationId)) {
+        sfx.err(); addFloater(STATIONS[stationId].x, STATIONS[stationId].y, 'DESK TAKEN!', '#ff5c77', 0.9); return;
+      }
+      carry.room = stationId; carry.heldBy = null;
+      carry.x = STATIONS[stationId].chairX; carry.y = STATIONS[stationId].chairY;
+      carry.tx = carry.x; carry.ty = carry.y;
+      carry.stage = 'DESK_WAIT';
+      player.carryingId = null;
+      activeDeskCustomerId = carry.id;
+      selectedAddons.clear();
+      sfx.pick();
+      addFloater(carry.x, carry.y - 0.7, 'ADD-ONS!', '#ffd166', 1.0);
+      renderTray();
+      return;
+    }
+
+    sfx.err();
+    addFloater(player.x, player.y - 0.7, 'WRONG ROOM!', '#ff5c77', 0.8);
+  }
+
+  function confirmDeskOrder() {
+    const c = customers.find(x => x.id === activeDeskCustomerId);
+    if (!c || c.stage !== 'DESK_WAIT') { activeDeskCustomerId = null; renderTray(); return; }
+
+    let base = 149;
+    let addonBonus = 0;
+    let matched = 0;
+    for (const id of c.wantedAddons) {
+      const a = ADDONS.find(x => x.id === id);
+      if (selectedAddons.has(id)) { addonBonus += a.price; matched += 1; }
+    }
+    const extraWrong = [...selectedAddons].filter(id => !c.wantedAddons.includes(id)).length;
+    const perfect = matched === c.wantedAddons.length && extraWrong === 0;
+
+    if (perfect) { streak = Math.min(5, streak + 1); addonBonus += 35; }
+    else { streak = Math.max(1, streak - 1); }
+
+    const total = Math.round((base + addonBonus) * (1 + (streak - 1) * 0.12));
+    money += total;
+    servedCount += 1;
+    c.hasGlasses = true;
+    c.room = null; c.heldBy = null;
+    c.stage = 'LEAVING';
+    c.tx = 9.2; c.ty = 15.8;
+    activeDeskCustomerId = null;
+    selectedAddons.clear();
+
+    sfx.cash();
+    spawnParticles(c.x, c.y - 0.4, '#ffd166', 14);
+    addFloater(c.x, c.y - 0.9, `+$${total}${perfect ? ' PERFECT!' : ''}`, perfect ? '#ffd166' : '#6ee7b7', 1.6);
+    updateHUD();
+    renderTray();
+  }
+
+  function interactNearest() {
+    if (activeDeskCustomerId != null) { confirmDeskOrder(); return; }
+    const bestSp = specials.find(s => dist(player.x, player.y, s.x, s.y) < 2.0);
+    if (bestSp) { handleSpecialTap(bestSp); return; }
+    const bestMess = messes.find(m => dist(player.x, player.y, m.x, m.y) < 1.6);
+    if (bestMess) { player.targetAction = { type: 'MESS', id: bestMess.id }; executeArrivalAction(); return; }
+    if (dist(player.x, player.y, STATIONS.coffee.x, STATIONS.coffee.y) < 1.8 && player.energy < 85) {
+      takePlayerCoffeeBreak(); return;
+    }
+    const carry = getCarryCustomer();
+    if (carry) {
+      for (const stId of ['pretest', 'optom1', 'optom2', 'desk1', 'desk2', 'desk3', 'desk4']) {
+        if (dist(player.x, player.y, STATIONS[stId].x, STATIONS[stId].y) < 2.4) {
+          handleStationInteract(stId); return;
+        }
+      }
+      dropCustomer();
+      return;
+    }
+    const bestC = customers.find(c => c.stage !== 'LEAVING' && dist(player.x, player.y, c.x, c.y) < 2.0);
+    if (bestC) handleCustomerInteract(bestC);
+  }
+
+  // Right-click drops held customer instantly on PC
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (state === 'playing') dropCustomer();
+  });
+
+  function handlePointer(clientX, clientY) {
+    if (state !== 'playing') return;
+    ensureAudio();
+    const rect = canvas.getBoundingClientRect();
+    const gx = ((clientX - rect.left) / rect.width) * COLS;
+    const gy = ((clientY - rect.top) / rect.height) * ROWS;
+
+    // 1. Special events
+    for (const sp of specials) {
+      if (dist(gx, gy, sp.x, sp.y) < 1.35) {
+        player.tx = Math.max(1.2, Math.min(COLS - 1.2, sp.x));
+        player.ty = Math.max(2.0, Math.min(ROWS - 1.2, sp.y + 0.6));
+        player.targetAction = { type: 'SPECIAL', id: sp.id };
+        if (dist(player.x, player.y, player.tx, player.ty) < 1.6) executeArrivalAction();
+        return;
+      }
+    }
+
+    // 2. Messes
+    for (const m of messes) {
+      if (dist(gx, gy, m.x, m.y) < 1.1) {
+        player.tx = m.x; player.ty = m.y;
+        player.targetAction = { type: 'MESS', id: m.id };
+        if (dist(player.x, player.y, m.x, m.y) < 1.3) executeArrivalAction();
+        return;
+      }
+    }
+
+    // 3. Staff Room Coffee / Lunch boost!
+    if (gx < 5.2 && gy >= 6.5 && gy <= 11.5) {
+      player.tx = STATIONS.coffee.standX;
+      player.ty = STATIONS.coffee.standY;
+      player.targetAction = { type: 'COFFEE' };
+      if (dist(player.x, player.y, player.tx, player.ty) < 1.5) executeArrivalAction();
+      return;
+    }
+
+    // 4. Destination drop-off when carrying a customer
+    const carry = getCarryCustomer();
+    if (carry) {
+      if (carry.stage === 'FRONT_READY' && gx < 5.0 && gy < 4.8) {
+        player.tx = STATIONS.pretest.standX; player.ty = STATIONS.pretest.standY;
+        player.targetAction = { type: 'STATION', id: 'pretest' }; return;
+      }
+      if (carry.stage === 'PRETEST_READY' && gx >= 5.0 && gx < 13.5 && gy < 4.8) {
+        const sid = gx >= 9.2 && SHIFTS[selectedShift].optom2 ? 'optom2' : 'optom1';
+        player.tx = STATIONS[sid].standX; player.ty = STATIONS[sid].standY;
+        player.targetAction = { type: 'STATION', id: sid }; return;
+      }
+      if (carry.stage === 'OPTOM_READY' && gx >= 13.4 && gy >= 4.8) {
+        let sid = 'desk1';
+        if (gy >= 7.4 && gy < 9.8) sid = 'desk2';
+        else if (gy >= 9.8 && gy < 12.2) sid = 'desk3';
+        else if (gy >= 12.2) sid = 'desk4';
+        player.tx = STATIONS[sid].standX; player.ty = STATIONS[sid].standY;
+        player.targetAction = { type: 'STATION', id: sid }; return;
+      }
+    }
+
+    // 5. Clicking a customer directly
+    let clickedC = null, bestD = 1.3;
+    for (const c of customers) {
+      if (c.stage === 'LEAVING') continue;
+      const d = dist(gx, gy, c.x, c.y);
+      if (d < bestD) { bestD = d; clickedC = c; }
+    }
+    if (clickedC) {
+      if (clickedC.room && STATIONS[clickedC.room]) {
+        player.tx = STATIONS[clickedC.room].standX;
+        player.ty = STATIONS[clickedC.room].standY;
+      } else {
+        player.tx = clickedC.x;
+        player.ty = Math.min(ROWS - 1.2, clickedC.y - 0.5);
+      }
+      player.targetAction = { type: 'CUSTOMER', id: clickedC.id };
+      if (dist(player.x, player.y, player.tx, player.ty) < 1.35) executeArrivalAction();
+      return;
+    }
+
+    // 6. Room station direct tap
+    for (const stId of ['pretest', 'optom1', 'optom2', 'desk1', 'desk2', 'desk3', 'desk4']) {
+      if (dist(gx, gy, STATIONS[stId].x, STATIONS[stId].y) < 1.55) {
+        player.tx = STATIONS[stId].standX; player.ty = STATIONS[stId].standY;
+        player.targetAction = { type: 'STATION', id: stId }; return;
+      }
+    }
+
+    // Walk to tapped floor tile
+    player.tx = Math.max(1.2, Math.min(COLS - 1.2, gx));
+    player.ty = Math.max(2.6, Math.min(ROWS - 1.1, gy));
+    player.targetAction = null;
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button === 2) return;
+    e.preventDefault();
+    handlePointer(e.clientX, e.clientY);
+  });
+
+  // ============== AI CO-WORKER (MAYA) + LUNCH BREAK LOGIC ==============
+  function updateCoworker(dt) {
+    if (coworker.onLunch) {
+      coworker.lunchTimer -= dt;
+      coworker.energy = Math.min(100, coworker.energy + dt * 9);
+      coworker.stateLabel = 'LUNCH';
+      const tx = 2.8, ty = 10.2;
+      const d = dist(coworker.x, coworker.y, tx, ty);
+      if (d > 0.15) {
+        coworker.x += ((tx - coworker.x) / d) * coworker.speed * dt;
+        coworker.y += ((ty - coworker.y) / d) * coworker.speed * dt;
+        coworker.bob += dt * 10;
+      }
+      if (coworker.lunchTimer <= 0) {
+        coworker.onLunch = false;
+        coworker.energy = 100;
+        coworker.stateLabel = 'HELPING';
+        showBanner('MAYA IS BACK FROM LUNCH!', 'good', 2.2);
+        sfx.lunch();
+      }
+      return;
+    }
+
+    // Drain coworker energy gently; trigger lunch break!
+    coworker.energy -= dt * 1.9;
+    if (coworker.energy <= 12 && !coworker.carryingId) {
+      coworker.onLunch = true;
+      coworker.lunchTimer = 11.5;
+      coworker.task = null;
+      showBanner('MAYA IS ON LUNCH BREAK (STAFF ROOM)', 'lunch', 2.8);
+      sfx.lunch();
+      return;
+    }
+
+    // Move coworker carrying customer if any
+    if (coworker.carryingId != null) {
+      const c = customers.find(x => x.id === coworker.carryingId);
+      if (!c || c.heldBy !== 'coworker' || c.stage === 'LEAVING') {
+        coworker.carryingId = null; coworker.task = null;
+      } else {
+        c.x += (coworker.x - c.x) * Math.min(1, dt * 8);
+        c.y += (coworker.y + 0.55 - c.y) * Math.min(1, dt * 8);
+        c.bob += dt * 10;
+      }
+    }
+
+    // Follow active AI task
+    if (coworker.task) {
+      const t = coworker.task;
+      const d = dist(coworker.x, coworker.y, coworker.tx, coworker.ty);
+      if (d > 0.2) {
+        coworker.x += ((coworker.tx - coworker.x) / d) * coworker.speed * dt;
+        coworker.y += ((coworker.ty - coworker.y) / d) * coworker.speed * dt;
+        coworker.bob += dt * 12;
+        return;
+      }
+      // Arrived! Perform AI action
+      if (t.type === 'MESS') {
+        const idx = messes.findIndex(m => m.id === t.id);
+        if (idx >= 0) {
+          const m = messes[idx];
+          messes.splice(idx, 1);
+          sfx.broom();
+          spawnParticles(m.x, m.y, '#34d399', 6);
+          addFloater(m.x, m.y - 0.4, 'MAYA TIDIED!', '#6ee7b7', 0.9);
+          money += 15;
+        }
+        coworker.task = null;
+      } else if (t.type === 'BOOK') {
+        const c = customers.find(x => x.id === t.id);
+        if (c && c.stage === 'FRONT_WAIT' && c.heldBy !== 'player') {
+          c.stage = 'FRONT_READY';
+          c.patience = Math.min(c.maxPatience, c.patience + 20);
+          addFloater(c.x, c.y - 0.7, 'MAYA BOOKED!', '#86efac', 0.95);
+          if (isPretestFree()) {
+            pickUpCustomer(c, 'coworker');
+            coworker.tx = STATIONS.pretest.standX;
+            coworker.ty = STATIONS.pretest.standY;
+            coworker.task = { type: 'DROP_STATION', id: 'pretest', custId: c.id };
+            coworker.stateLabel = 'TO PRE';
+            return;
+          }
+        }
+        coworker.task = null;
+      } else if (t.type === 'PICKUP_TO_STATION') {
+        const c = customers.find(x => x.id === t.custId);
+        if (c && c.heldBy !== 'player' && !c.room) {
+          pickUpCustomer(c, 'coworker');
+          coworker.tx = STATIONS[t.station].standX;
+          coworker.ty = STATIONS[t.station].standY;
+          coworker.task = { type: 'DROP_STATION', id: t.station, custId: c.id };
+          coworker.stateLabel = 'ESCORT';
+          return;
+        }
+        coworker.task = null;
+      } else if (t.type === 'DROP_STATION') {
+        const c = customers.find(x => x.id === t.custId);
+        const occupied = customers.some(x => x.room === t.id);
+        if (c && c.heldBy === 'coworker' && !occupied) {
+          c.room = t.id; c.heldBy = null;
+          c.x = STATIONS[t.id].chairX; c.y = STATIONS[t.id].chairY;
+          c.tx = c.x; c.ty = c.y;
+          if (t.id === 'pretest') { c.stage = 'PRETEST_BUSY'; c.progress = 0.25; }
+          else if (t.id.startsWith('optom')) { c.stage = 'OPTOM_BUSY'; c.progress = 0; }
+          else if (t.id.startsWith('desk')) { c.stage = 'DESK_WAIT'; }
+          addFloater(c.x, c.y - 0.7, 'SEATED!', '#86efac', 0.85);
+        } else if (c && c.heldBy === 'coworker') {
+          c.heldBy = null;
+        }
+        coworker.carryingId = null;
+        coworker.task = null;
+      }
+      return;
+    }
+
+    // Decide next helpful task
+    coworker.thinkTimer -= dt;
+    if (coworker.thinkTimer > 0) return;
+    coworker.thinkTimer = 0.6;
+    coworker.stateLabel = 'READY';
+
+    // 1. Clean Junkie messes
+    if (messes.length > 0) {
+      const m = messes[0];
+      coworker.tx = m.x; coworker.ty = m.y;
+      coworker.task = { type: 'MESS', id: m.id };
+      coworker.stateLabel = 'TIDY';
+      return;
+    }
+    // 2. Move Optom-ready customer to free desk
+    const optReady = customers.find(c => c.stage === 'OPTOM_READY' && c.heldBy !== 'player');
+    if (optReady) {
+      const d = findFreeDesk();
+      if (d) {
+        coworker.tx = optReady.x; coworker.ty = optReady.y;
+        coworker.task = { type: 'PICKUP_TO_STATION', custId: optReady.id, station: d };
+        return;
+      }
+    }
+    // 3. Move Pretest-ready to Optom
+    const preReady = customers.find(c => c.stage === 'PRETEST_READY' && c.heldBy !== 'player');
+    if (preReady) {
+      const op = findFreeOptom();
+      if (op) {
+        coworker.tx = preReady.x; coworker.ty = preReady.y;
+        coworker.task = { type: 'PICKUP_TO_STATION', custId: preReady.id, station: op };
+        return;
+      }
+    }
+    // 4. Greet/Book front walk-in
+    const frontW = customers.find(c => c.stage === 'FRONT_WAIT' && c.heldBy !== 'player');
+    if (frontW) {
+      coworker.tx = frontW.x; coworker.ty = frontW.y - 0.5;
+      coworker.task = { type: 'BOOK', id: frontW.id };
+      coworker.stateLabel = 'GREET';
+    }
+  }
+
+  // Contextual bottom mobile-first action tray
+  function renderTray() {
+    actionButtons.innerHTML = '';
+
+    // 1. Active desk order UI
+    if (activeDeskCustomerId != null) {
+      const c = customers.find(x => x.id === activeDeskCustomerId);
+      if (c && c.stage === 'DESK_WAIT') {
+        hintLine.innerHTML = `DESK ORDER: Match <b style="color:#ffd166;">${c.wantedAddons.join(' + ')}</b> &amp; confirm!`;
+        for (const a of ADDONS) {
+          const btn = document.createElement('button');
+          const needed = c.wantedAddons.includes(a.id);
+          const sel = selectedAddons.has(a.id);
+          btn.className = 'act-btn addon' + (needed ? ' needed' : '') + (sel ? ' selected' : '');
+          btn.textContent = `${sel ? '✓ ' : ''}${a.label} $${a.price}`;
+          btn.addEventListener('click', () => {
+            ensureAudio(); sfx.tap();
+            if (selectedAddons.has(a.id)) selectedAddons.delete(a.id);
+            else selectedAddons.add(a.id);
+            renderTray();
+          });
+          actionButtons.appendChild(btn);
+        }
+        const ok = document.createElement('button');
+        ok.className = 'act-btn confirm';
+        ok.textContent = 'CONFIRM ✓';
+        ok.addEventListener('click', () => { ensureAudio(); confirmDeskOrder(); });
+        actionButtons.appendChild(ok);
+        return;
+      } else {
+        activeDeskCustomerId = null;
+      }
+    }
+
+    // 2. Active Special Event quick action
+    if (specials.length > 0) {
+      const sp = specials[0];
+      const b = document.createElement('button');
+      if (sp.kind === 'JUNKIE') {
+        hintLine.innerHTML = `<span style="color:#fda4af;">JUNKIE: "${sp.quote}"</span>`;
+        b.className = 'act-btn danger';
+        b.textContent = `ESCORT OUT (${sp.tapsLeft})`;
+      } else if (sp.kind === 'KAREN') {
+        hintLine.innerHTML = `<span style="color:#e9d5ff;">KAREN: "${sp.quote}"</span>`;
+        b.className = 'act-btn karen';
+        b.textContent = `CALM KAREN (${sp.tapsLeft})`;
+      } else {
+        hintLine.innerHTML = `<span style="color:#6ee7b7;">CUTE KID: "${sp.quote}"</span>`;
+        b.className = 'act-btn';
+        b.textContent = 'HIGH-FIVE +$40';
+      }
+      b.addEventListener('click', () => { ensureAudio(); handleSpecialTap(sp); });
+      actionButtons.appendChild(b);
+      if (getCarryCustomer()) addDropButton();
+      return;
+    }
+
+    // 3. Carrying customer -> destination button + ALWAYS visible DROP button!
+    const carry = getCarryCustomer();
+    if (carry) {
+      if (carry.stage === 'FRONT_READY') {
+        hintLine.textContent = 'Escorting -> Tap PRE-TEST (back-left) or DROP to let go.';
+        const b = document.createElement('button');
+        b.className = 'act-btn';
+        b.textContent = 'GO: PRE-TEST';
+        b.addEventListener('click', () => {
+          ensureAudio();
+          player.tx = STATIONS.pretest.standX; player.ty = STATIONS.pretest.standY;
+          player.targetAction = { type: 'STATION', id: 'pretest' };
+        });
+        actionButtons.appendChild(b);
+      } else if (carry.stage === 'PRETEST_READY') {
+        hintLine.textContent = 'Pre-test done -> Take to OPTOM (back wall) or DROP.';
+        const freeOp = findFreeOptom() || 'optom1';
+        const b = document.createElement('button');
+        b.className = 'act-btn';
+        b.textContent = `GO: ${STATIONS[freeOp].label}`;
+        b.addEventListener('click', () => {
+          ensureAudio();
+          player.tx = STATIONS[freeOp].standX; player.ty = STATIONS[freeOp].standY;
+          player.targetAction = { type: 'STATION', id: freeOp };
+        });
+        actionButtons.appendChild(b);
+      } else if (carry.stage === 'OPTOM_READY') {
+        hintLine.textContent = 'Test complete -> Seat at a DISPENSE DESK (right) or DROP.';
+        const freeD = findFreeDesk() || 'desk1';
+        const b = document.createElement('button');
+        b.className = 'act-btn confirm';
+        b.textContent = `GO: ${STATIONS[freeD].label}`;
+        b.addEventListener('click', () => {
+          ensureAudio();
+          player.tx = STATIONS[freeD].standX; player.ty = STATIONS[freeD].standY;
+          player.targetAction = { type: 'STATION', id: freeD };
+        });
+        actionButtons.appendChild(b);
+      }
+      addDropButton();
+      return;
+    }
+
+    // 4. Helpful quick buttons (Puff / Coffee Break)
+    const puffWaiting = customers.find(c => c.stage === 'PRETEST_BUSY');
+    if (puffWaiting) {
+      hintLine.textContent = 'Tap PRE-TEST to speed up the air-puff & 3D OCT scan!';
+      const b = document.createElement('button');
+      b.className = 'act-btn';
+      b.textContent = 'PUFF / OCT!';
+      b.addEventListener('click', () => {
+        ensureAudio();
+        player.tx = STATIONS.pretest.standX; player.ty = STATIONS.pretest.standY;
+        player.targetAction = { type: 'CUSTOMER', id: puffWaiting.id };
+        if (dist(player.x, player.y, player.tx, player.ty) < 1.8) executeArrivalAction();
+      });
+      actionButtons.appendChild(b);
+    } else {
+      hintLine.textContent = `Maya: ${coworker.onLunch ? 'On Lunch Break!' : coworker.stateLabel}  |  Tap customers, rooms, or Staff Room for coffee!`;
+    }
+
+    if (player.energy < 65) {
+      const cb = document.createElement('button');
+      cb.className = 'act-btn lunch';
+      cb.textContent = '☕ COFFEE BOOST';
+      cb.addEventListener('click', () => {
+        ensureAudio();
+        player.tx = STATIONS.coffee.standX; player.ty = STATIONS.coffee.standY;
+        player.targetAction = { type: 'COFFEE' };
+      });
+      actionButtons.appendChild(cb);
+    }
+  }
+
+  function addDropButton() {
+    const d = document.createElement('button');
+    d.className = 'act-btn drop';
+    d.textContent = 'DROP';
+    d.addEventListener('click', () => { ensureAudio(); dropCustomer(); });
+    actionButtons.appendChild(d);
+  }
+
+  function update(dt) {
+    globalTime += dt;
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 18);
+    if (bannerTimer > 0) {
+      bannerTimer -= dt;
+      if (bannerTimer <= 0) banner.className = '';
+    }
+
+    // Drift HD-2D sunlit dust motes even on title screen
+    for (const m of dustMotes) {
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      if (m.x > W) m.x = 0;
+      if (m.y < 0) m.y = H;
+      if (m.y > H) m.y = 0;
+    }
+
+    if (state !== 'playing') return;
+
+    cleanRoomRefs();
+
+    const sh = SHIFTS[selectedShift];
+    if (!sh.endless) {
+      timeLeft -= dt;
+      if (timeLeft <= 0) { timeLeft = 0; endShift('time'); return; }
+    }
+
+    // Player energy & coffee speed boost
+    player.energy = Math.max(5, player.energy - dt * 1.15);
+    if (player.coffeeBoost > 0) player.coffeeBoost = Math.max(0, player.coffeeBoost - dt);
+    const curSpeed = player.speed * (player.coffeeBoost > 0 ? 1.32 : (player.energy < 25 ? 0.85 : 1.0));
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnCustomer();
+      spawnTimer = sh.spawnInterval * (0.85 + Math.random() * 0.35);
+    }
+
+    eventTimer -= dt;
+    if (eventTimer <= 0) {
+      spawnSpecialEvent();
+      eventTimer = sh.eventInterval * (0.8 + Math.random() * 0.45);
+    }
+
+    // Movement (Keyboard or Tap target)
+    let kx = 0, ky = 0;
+    if (keys['arrowleft'] || keys['a']) kx -= 1;
+    if (keys['arrowright'] || keys['d']) kx += 1;
+    if (keys['arrowup'] || keys['w']) ky -= 1;
+    if (keys['arrowdown'] || keys['s']) ky += 1;
+    if (kx !== 0 || ky !== 0) {
+      const len = Math.hypot(kx, ky);
+      player.x = Math.max(1.0, Math.min(COLS - 1.0, player.x + (kx / len) * curSpeed * dt));
+      player.y = Math.max(2.3, Math.min(ROWS - 1.0, player.y + (ky / len) * curSpeed * dt));
+      player.tx = player.x; player.ty = player.y;
+      player.bob += dt * 14;
+      player.targetAction = null;
+    } else {
+      const dx = player.tx - player.x, dy = player.ty - player.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 0.1) {
+        const step = Math.min(d, curSpeed * dt);
+        player.x += (dx / d) * step;
+        player.y += (dy / d) * step;
+        player.bob += dt * 14;
+      } else if (player.targetAction) {
+        executeArrivalAction();
+      }
+    }
+
+    const carry = getCarryCustomer();
+    if (carry) {
+      carry.x += (player.x - carry.x) * Math.min(1, dt * 10);
+      carry.y += (player.y + 0.62 - carry.y) * Math.min(1, dt * 10);
+      carry.bob += dt * 10;
+    }
+
+    updateCoworker(dt);
+
+    // Update customers
+    for (let i = customers.length - 1; i >= 0; i--) {
+      const c = customers[i];
+      if (c.stage === 'LEAVING') {
+        const dx = c.tx - c.x, dy = c.ty - c.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.12) {
+          c.x += (dx / d) * 4.0 * dt;
+          c.y += (dy / d) * 4.0 * dt;
+          c.bob += dt * 10;
+        } else {
+          customers.splice(i, 1);
+        }
+        continue;
+      }
+
+      if (c.stage === 'FRONT_WAIT' && !c.room && c.heldBy == null) {
+        const dx = c.tx - c.x, dy = c.ty - c.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.08) {
+          c.x += (dx / d) * 2.6 * dt;
+          c.y += (dy / d) * 2.6 * dt;
+          c.bob += dt * 8;
+        }
+      }
+
+      if (c.stage === 'PRETEST_BUSY') {
+        c.progress += dt * 0.18;
+        if (c.progress >= 1) {
+          c.progress = 1; c.stage = 'PRETEST_READY';
+          sfx.ding();
+          addFloater(c.x, c.y - 0.85, 'OCT DONE!', '#6ee7b7', 1.1);
+          renderTray();
+        }
+      }
+
+      if (c.stage === 'OPTOM_BUSY') {
+        c.progress += dt * 0.21;
+        if (c.progress >= 1) {
+          c.progress = 1; c.stage = 'OPTOM_READY';
+          c.patience = Math.min(c.maxPatience, c.patience + 20);
+          sfx.ding();
+          addFloater(c.x, c.y - 0.85, 'READY FOR DESK!', '#ffd166', 1.2);
+          renderTray();
+        }
+      }
+
+      const drain = (c.stage === 'PRETEST_BUSY' || c.stage === 'OPTOM_BUSY')
+        ? 0.4 * dt
+        : (1.45 * sh.patienceRate + messes.length * 0.5) * dt;
+      c.patience -= drain;
+
+      if (c.patience <= 0) {
+        hearts -= 1; streak = 1;
+        if (player.carryingId === c.id) player.carryingId = null;
+        if (coworker.carryingId === c.id) coworker.carryingId = null;
+        if (activeDeskCustomerId === c.id) activeDeskCustomerId = null;
+        sfx.angry();
+        screenShake = 5;
+        addFloater(c.x, c.y - 0.8, 'LEFT ANGRY!', '#ff5c77', 1.4);
+        customers.splice(i, 1);
+        updateHUD();
+        renderTray();
+        if (hearts <= 0) { endShift('hearts'); return; }
+      }
+    }
+
+    // Update Specials
+    for (let i = specials.length - 1; i >= 0; i--) {
+      const sp = specials[i];
+      sp.timer -= dt;
+      sp.bob += dt * (sp.kind === 'JUNKIE' ? 16 : 9);
+      const dx = sp.tx - sp.x, dy = sp.ty - sp.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 0.12) {
+        const spd = sp.kind === 'JUNKIE' ? 3.2 : 2.1;
+        sp.x += (dx / d) * spd * dt;
+        sp.y += (dy / d) * spd * dt;
+      } else if (sp.kind === 'JUNKIE') {
+        sp.messTimer -= dt;
+        if (sp.messTimer <= 0 && messes.length < 4) {
+          sp.messTimer = 3.6;
+          messes.push({ id: nextCustId++, x: sp.x, y: sp.y });
+          sfx.junkie();
+          addFloater(sp.x, sp.y - 0.7, 'CRASH!', '#ff5c77', 0.9);
+          sp.tx = 6.8 + Math.random() * 4.5;
+          sp.ty = 11.4 + Math.random() * 1.8;
+        }
+      } else if (sp.kind === 'KAREN') {
+        sp.drainTimer -= dt;
+        if (sp.drainTimer <= 0) {
+          sp.drainTimer = 2.0;
+          for (const c of customers) c.patience -= 3.2;
+          addFloater(sp.x, sp.y - 0.95, sp.quote, '#e9d5ff', 1.1);
+        }
+      }
+      if (sp.timer <= 0) {
+        if (sp.kind !== 'KID') {
+          hearts -= 1; sfx.angry();
+          addFloater(sp.x, sp.y - 0.8, 'CHAOS PENALTY!', '#ff5c77', 1.2);
+          if (hearts <= 0) { specials.splice(i, 1); updateHUD(); endShift('hearts'); return; }
+        }
+        specials.splice(i, 1); updateHUD(); renderTray();
+      }
+    }
+
+    for (let i = floaters.length - 1; i >= 0; i--) {
+      floaters[i].life -= dt;
+      floaters[i].y -= dt * 0.72;
+      if (floaters[i].life <= 0) floaters.splice(i, 1);
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 4.2 * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    updateHUD();
+  }
+
+  // ============== HD-2D ("ADVENTURES OF ELLIOT") RENDERING ENGINE ==============
+  function rect(x, y, w, h, col) {
+    ctx.fillStyle = col;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  function softGlow(x, y, r, rgba0) {
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, rgba0);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  function drawPlant(x, y) {
+    rect(x - 4, y + 4, 8, 6, '#8d5524'); // pot
+    rect(x - 5, y + 2, 10, 3, '#b56e35'); // rim
+    rect(x - 6, y - 4, 12, 7, '#15803d');
+    rect(x - 4, y - 8, 8, 6, '#22c55e');
+    rect(x - 2, y - 10, 4, 4, '#86efac');
+  }
+
+  function drawStoreHD2D() {
+    // 1. Rich multi-toned floor tiles by exact Deer Park zones
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        let col = (r + c) % 2 === 0 ? '#eef5f0' : '#dfeae2'; // main retail bright tile
+        if (r < 5 && c < 5) {
+          // Pre-Test / OCT cool slate clinical tile
+          col = (r + c) % 2 === 0 ? '#cbdbe4' : '#bcced8';
+        } else if (r < 5 && c >= 5 && c < 13) {
+          // Optom Rooms calm clinical blue-slate
+          col = (r + c) % 2 === 0 ? '#d6e1ec' : '#c6d4e3';
+        } else if (r < 5 && c >= 13) {
+          // Back hallway / storage accent
+          col = (r + c) % 2 === 0 ? '#e3e8e4' : '#d5dcd7';
+        } else if (r >= 6 && r < 15 && c < 5) {
+          // Cozy timber Staff Room floor (left of front desk!)
+          col = r % 2 === 0 ? '#b78b5e' : '#a97d52';
+        } else if (c >= 14 && r >= 5 && r < 15) {
+          // Large warm-lit Dispense Desk Consultation Zone (right side!)
+          col = (r + c) % 2 === 0 ? '#e9e4d8' : '#dfd8ca';
+        } else if (r === 15) {
+          // Brimbank Central shopping mall corridor
+          col = (r + c) % 2 === 0 ? '#cbc1b4' : '#bdb2a4';
+        }
+        rect(c * TILE, r * TILE, TILE, TILE, col);
+        // Subtle HD-2D tile bevel highlight
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fillRect(c * TILE, r * TILE, TILE, 1);
+      }
+    }
+
+    // 2. Top clinical wall fascia (Specsavers Signature Deep Green)
+    rect(0, 0, W, 14, '#063322');
+    rect(0, 14, W, 3, '#34d399');
+    rect(0, 17, W, 5, 'rgba(0,0,0,0.22)'); // wall drop shadow
+
+    // Room dividers in Back Clinical Strip (Pre-Test | Optom 1 | Optom 2 | Hall)
+    rect(5 * TILE - 3, 0, 6, 4.6 * TILE, '#1e352d');
+    rect(9 * TILE - 3, 0, 6, 4.6 * TILE, '#1e352d');
+    rect(13 * TILE - 3, 0, 6, 4.6 * TILE, '#1e352d');
+
+    // Horizontal partition behind Staff Room / Front Area with crisp doorway openings
+    rect(0, 4.6 * TILE, 1.3 * TILE, 8, '#1e352d');
+    rect(3.9 * TILE, 4.6 * TILE, 1.8 * TILE, 8, '#1e352d');
+    rect(8.2 * TILE, 4.6 * TILE, 1.8 * TILE, 8, '#1e352d');
+    rect(12.2 * TILE, 4.6 * TILE, 1.1 * TILE, 8, '#1e352d');
+    // Door shadow strip
+    rect(0, 4.6 * TILE + 8, 13.3 * TILE, 4, 'rgba(0,0,0,0.16)');
+
+    // Staff Room walls (just LEFT of the front desk! Cols 0-5, Rows 6-14)
+    rect(0, 6.2 * TILE, 5.2 * TILE, 7, '#2d1e15');
+    rect(5.2 * TILE - 3, 6.2 * TILE, 6, 3.0 * TILE, '#2d1e15'); // top wall
+    // Open doorway to Staff Room right beside the front desk (Rows 9.2 -> 11.4)!
+    rect(5.2 * TILE - 3, 11.6 * TILE, 6, 3.4 * TILE, '#2d1e15');
+    // Warm welcome mat at Staff Room entrance
+    rect(4.9 * TILE, 9.7 * TILE, 12, 34, '#007a4b');
+    rect(5.0 * TILE, 9.8 * TILE, 8, 30, '#34d399');
+
+    // FEATURE WALL on the RIGHT side of the glasses area (separating retail from Dispense Zone!)
+    rect(13.2 * TILE - 4, 8.6 * TILE, 9, 6.6 * TILE, '#16382c');
+    rect(13.2 * TILE - 2, 8.6 * TILE, 5, 6.6 * TILE, '#34d399');
+    rect(13.2 * TILE + 5, 8.8 * TILE, 5, 6.2 * TILE, 'rgba(0,0,0,0.18)'); // cast shadow into dispense area
+
+    // === PRE-TEST / OCT ROOM ===
+    rect(14, 24, 34, 24, '#1b3140');
+    rect(18, 28, 14, 12, '#67e8f9'); // OCT glowing screen
+    rect(34, 28, 10, 14, '#94a3b8');
+    rect(72, 26, 26, 22, '#274252'); // Puff test
+    rect(76, 30, 18, 8, '#bae6fd');
+    softGlow(25, 34, 32, 'rgba(103,232,249,0.28)');
+
+    // === OPTOM 1 ===
+    rect(5.6 * TILE, 20, 14, 24, '#fff');
+    rect(5.8 * TILE, 23, 10, 2, '#111');
+    rect(5.9 * TILE, 27, 8, 2, '#111');
+    rect(6.0 * TILE, 31, 6, 2, '#111');
+    rect(6.7 * TILE, 28, 24, 22, '#334e68');
+    drawOptomNPC(8.0 * TILE, 2.1 * TILE, '#007a4b');
+
+    // === OPTOM 2 ===
+    const op2Open = SHIFTS[selectedShift].optom2;
+    rect(9.7 * TILE, 20, 14, 24, op2Open ? '#fff' : '#7b8794');
+    rect(10.8 * TILE, 28, 24, 22, op2Open ? '#334e68' : '#52606d');
+    if (op2Open) {
+      drawOptomNPC(12.1 * TILE, 2.1 * TILE, '#007a4b');
+    } else {
+      rect(9.6 * TILE, 2.1 * TILE, 2.9 * TILE, 14, '#9f1239');
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('CLOSED', 11.05 * TILE, 2.1 * TILE + 10);
+    }
+
+    // Room header labels (high contrast white on deep green fascia!)
+    ctx.fillStyle = '#f8f5ec';
+    ctx.font = 'bold 8px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('PRE-TEST / OCT', 2.5 * TILE, 10);
+    ctx.fillText('OPTOM 1', 7.0 * TILE, 10);
+    ctx.fillText('OPTOM 2', 11.0 * TILE, 10);
+    ctx.fillText('DISPENSE ZONE', 16.5 * TILE, 10);
+
+    // === STAFF ROOM (Warm Cozy Coffee & Lunch Break Zone!) ===
+    rect(10, 6.8 * TILE, 36, 18, '#e2e8f0'); // fridge + counter
+    rect(14, 6.8 * TILE + 2, 16, 12, '#7c2d12'); // espresso machine!
+    rect(18, 6.8 * TILE + 4, 8, 5, '#fbbf24'); // warm coffee indicator
+    rect(60, 6.8 * TILE, 42, 14, '#475569'); // staff lockers
+    // Break table + lunch sandwiches
+    rect(1.8 * TILE, 9.6 * TILE, 44, 26, 'rgba(0,0,0,0.22)');
+    rect(1.8 * TILE, 9.4 * TILE, 44, 24, '#78350f');
+    rect(1.8 * TILE + 3, 9.4 * TILE + 3, 38, 18, '#fef3c7');
+    rect(2.1 * TILE, 9.8 * TILE, 8, 6, '#fb923c'); // sandwich
+    rect(2.8 * TILE, 9.8 * TILE, 6, 7, '#f8fafc'); // coffee mug
+    softGlow(2.7 * TILE, 9.8 * TILE, 48, 'rgba(251,191,36,0.24)');
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 7px monospace';
+    ctx.fillText('STAFF / LUNCH', 2.55 * TILE, 6.65 * TILE);
+
+    // === FRONT ENTRANCE & GLASSES DISPLAY AREA (Bottom-Center) ===
+    // Check-In / Front Booking Desk
+    rect(7.0 * TILE, 10.2 * TILE + 4, 4.4 * TILE, 18, 'rgba(0,0,0,0.2)');
+    rect(7.0 * TILE, 10.2 * TILE, 4.4 * TILE, 18, '#007a4b');
+    rect(7.0 * TILE + 3, 10.2 * TILE + 2, 4.4 * TILE - 6, 10, '#f8fafc');
+    rect(8.7 * TILE, 10.2 * TILE - 2, 18, 11, '#0f172a'); // monitor
+    rect(8.7 * TILE + 2, 10.2 * TILE, 14, 7, '#38bdf8');
+    ctx.fillStyle = '#064e3b';
+    ctx.font = 'bold 7px monospace';
+    ctx.fillText('FRONT DESK / BOOK', 9.2 * TILE, 10.2 * TILE + 15);
+
+    // Glasses display islands flanking the entrance
+    for (const gx of [6.0, 11.4]) {
+      rect(gx * TILE, 12.1 * TILE, 1.3 * TILE, 42, '#92400e');
+      rect(gx * TILE + 2, 12.1 * TILE + 2, 1.3 * TILE - 4, 38, '#f8fafc');
+      for (let ry = 0; ry < 3; ry++) {
+        rect(gx * TILE + 5, 12.1 * TILE + 6 + ry * 12, 8, 3, '#1e293b');
+        rect(gx * TILE + 17, 12.1 * TILE + 6 + ry * 12, 8, 3, ry % 2 === 0 ? '#e11d48' : '#0284c7');
+      }
+    }
+
+    // === LARGE DISPENSE DESK AREA (Right side behind the feature wall!) ===
+    for (const dId of ['desk1', 'desk2', 'desk3', 'desk4']) {
+      const d = STATIONS[dId];
+      const occupied = customers.some(c => c.room === dId);
+      const dx = d.x * TILE - 24;
+      const dy = d.y * TILE - 12;
+      rect(dx, dy + 4, 48, 22, 'rgba(0,0,0,0.2)'); // shadow
+      rect(dx, dy, 48, 22, occupied ? '#059669' : '#a16207');
+      rect(dx + 3, dy + 3, 42, 16, '#f8f5ec');
+      rect(dx + 16, dy + 4, 16, 10, '#1e293b'); // screen
+      rect(dx + 18, dy + 6, 12, 6, occupied ? '#34d399' : '#60a5fa');
+      rect(dx + 36, dy + 7, 7, 7, '#ffd166'); // mirror/EFTPOS
+      // Customer seat to the right of each desk
+      rect(dx + 52, dy + 5, 12, 12, '#334155');
+      if (occupied) softGlow(d.x * TILE, d.y * TILE, 34, 'rgba(52,211,153,0.24)');
+      ctx.fillStyle = '#292524';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText(d.label, d.x * TILE, dy - 3);
+    }
+
+    // Potted HD-2D greenery for cozy Elliot vibe
+    drawPlant(5.6 * TILE, 5.4 * TILE);
+    drawPlant(14.0 * TILE, 5.4 * TILE);
+    drawPlant(19.2 * TILE, 14.3 * TILE);
+
+    // Brimbank Central glass storefront + sunlight shafts pouring in!
+    rect(0, 14.9 * TILE, 7.6 * TILE, 8, '#065f46');
+    rect(10.8 * TILE, 14.9 * TILE, 9.2 * TILE, 8, '#065f46');
+    rect(7.6 * TILE, 14.85 * TILE, 3.2 * TILE, 9, 'rgba(125,211,252,0.55)');
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(7.6 * TILE, 14.85 * TILE);
+    ctx.lineTo(10.8 * TILE, 14.85 * TILE);
+    ctx.lineTo(12.2 * TILE, 11.4 * TILE);
+    ctx.lineTo(6.6 * TILE, 11.4 * TILE);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#292524';
+    ctx.font = 'bold 8px monospace';
+    ctx.fillText('BRIMBANK CENTRAL - DEER PARK', 9.2 * TILE, 15.72 * TILE);
+
+    // Pulsing guide ring when player is carrying someone
+    const carry = getCarryCustomer();
+    if (carry && state === 'playing') {
+      const pulse = 0.5 + 0.5 * Math.sin(globalTime * 9);
+      ctx.strokeStyle = `rgba(255, 209, 102, ${0.55 + pulse * 0.45})`;
+      ctx.lineWidth = 3;
+      if (carry.stage === 'FRONT_READY') {
+        ctx.strokeRect(STATIONS.pretest.x * TILE - 28, STATIONS.pretest.y * TILE - 22, 56, 42);
+      } else if (carry.stage === 'PRETEST_READY') {
+        const op = findFreeOptom();
+        if (op) ctx.strokeRect(STATIONS[op].x * TILE - 26, STATIONS[op].y * TILE - 22, 52, 42);
+      } else if (carry.stage === 'OPTOM_READY') {
+        const dk = findFreeDesk();
+        if (dk) ctx.strokeRect(STATIONS[dk].x * TILE - 28, STATIONS[dk].y * TILE - 16, 68, 32);
+      }
+    }
+  }
+
+  function drawOptomNPC(px, py, coatCol) {
+    const bob = Math.sin(globalTime * 3) * 0.8;
+    rect(px - 5, py + 4 + bob, 10, 10, '#f8fafc');
+    rect(px - 3, py + 5 + bob, 6, 8, coatCol);
+    rect(px - 5, py - 5 + bob, 10, 9, '#f1c27d');
+    rect(px - 5, py - 6 + bob, 10, 4, '#2c1b18');
+    rect(px - 4, py - 1 + bob, 8, 2, '#111');
+  }
+
+  function drawMess(m) {
+    const px = m.x * TILE, py = m.y * TILE;
+    rect(px - 7, py - 2, 14, 7, 'rgba(0,0,0,0.22)');
+    rect(px - 6, py - 4, 5, 3, '#e11d48');
+    rect(px + 1, py - 1, 5, 3, '#1e293b');
+    rect(px - 1, py - 3, 2, 2, '#ffd166');
+  }
+
+  function drawCustomer(c) {
+    const px = c.x * TILE;
+    const py = c.y * TILE + Math.sin(c.bob) * 1.3;
+    rect(px - 6, py + 11, 12, 4, 'rgba(0,0,0,0.24)');
+    rect(px - 5, py + 1, 10, 10, c.shirt);
+    rect(px - 5, py + 1, 2, 9, 'rgba(255,255,255,0.2)'); // HD-2D rim highlight
+    rect(px - 4, py + 10, 3, 3, '#1e293b');
+    rect(px + 1, py + 10, 3, 3, '#1e293b');
+    rect(px - 5, py - 8, 10, 9, c.skin);
+    rect(px - 6, py - 10, 12, 4, c.hair);
+    if (c.hasGlasses) {
+      rect(px - 5, py - 4, 10, 3, '#0f172a');
+      rect(px - 4, py - 3, 3, 1, '#67e8f9');
+      rect(px + 1, py - 3, 3, 1, '#67e8f9');
+    } else {
+      rect(px - 3, py - 4, 2, 2, '#111');
+      rect(px + 1, py - 4, 2, 2, '#111');
+    }
+
+    if (c.stage !== 'LEAVING') {
+      const pct = Math.max(0, c.patience / c.maxPatience);
+      rect(px - 9, py - 15, 18, 4, '#0f172a');
+      rect(px - 8, py - 14, Math.ceil(16 * pct), 2, pct > 0.55 ? '#34d399' : (pct > 0.28 ? '#ffd166' : '#ff5c77'));
+
+      let tag = '', bg = '#007a4b';
+      if (c.stage === 'FRONT_WAIT') { tag = c.frontTask === 'BOOK' ? 'BOOK' : 'PICK'; bg = '#059669'; }
+      else if (c.stage === 'FRONT_READY') { tag = 'PRE>'; bg = '#0284c7'; }
+      else if (c.stage === 'PRETEST_BUSY') { tag = 'PUFF!'; bg = '#0891b2'; }
+      else if (c.stage === 'PRETEST_READY') { tag = 'OPT>'; bg = '#7c3aed'; }
+      else if (c.stage === 'OPTOM_BUSY') { tag = 'EXAM'; bg = '#475569'; }
+      else if (c.stage === 'OPTOM_READY') { tag = 'DSK>'; bg = '#d97706'; }
+      else if (c.stage === 'DESK_WAIT') { tag = 'PAY$'; bg = '#e11d48'; }
+
+      if (tag) {
+        rect(px - 13, py - 26, 26, 10, '#0f172a');
+        rect(px - 12, py - 25, 24, 8, bg);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 6px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(tag, px, py - 19);
+      }
+      if (c.stage === 'PRETEST_BUSY' || c.stage === 'OPTOM_BUSY') {
+        rect(px - 10, py + 15, 20, 4, '#0f172a');
+        rect(px - 9, py + 16, Math.ceil(18 * Math.min(1, c.progress)), 2, '#67e8f9');
+      }
+    }
+  }
+
+  function drawSpecial(sp) {
+    const px = sp.x * TILE;
+    const py = sp.y * TILE + Math.sin(sp.bob) * (sp.kind === 'JUNKIE' ? 2.2 : 1.3);
+    const pulse = 0.5 + 0.5 * Math.sin(globalTime * 10);
+    ctx.strokeStyle = sp.kind === 'JUNKIE' ? `rgba(255,92,119,${0.5 + pulse * 0.5})`
+      : sp.kind === 'KAREN' ? `rgba(216,180,254,${0.5 + pulse * 0.5})`
+      : `rgba(110,231,183,${0.5 + pulse * 0.5})`;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px - 9, py - 10, 18, 24);
+    rect(px - 6, py + 11, 12, 4, 'rgba(0,0,0,0.28)');
+
+    if (sp.kind === 'JUNKIE') {
+      rect(px - 5, py + 1, 10, 10, '#334155');
+      rect(px - 4, py + 10, 3, 3, '#0f172a'); rect(px + 1, py + 10, 3, 3, '#0f172a');
+      rect(px - 5, py - 8, 10, 9, '#c69c6d');
+      rect(px - 6, py - 11, 12, 5, '#7f1d1d');
+      rect(px - 3, py - 4, 2, 2, '#ff5c77'); rect(px + 1, py - 4, 2, 2, '#ff5c77');
+      rect(px - 16, py - 24, 32, 10, '#0f172a'); rect(px - 15, py - 23, 30, 8, '#be123c');
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 6px monospace'; ctx.textAlign = 'center';
+      ctx.fillText(`OUT x${sp.tapsLeft}`, px, py - 17);
+    } else if (sp.kind === 'KAREN') {
+      rect(px - 5, py + 1, 10, 10, '#ec4899');
+      rect(px - 4, py + 10, 3, 3, '#111'); rect(px + 1, py + 10, 3, 3, '#111');
+      rect(px - 5, py - 8, 10, 9, '#f1c27d');
+      rect(px - 7, py - 11, 14, 5, '#fde047');
+      rect(px - 7, py - 7, 3, 5, '#fde047'); rect(px + 4, py - 7, 3, 5, '#fde047');
+      rect(px - 4, py - 4, 8, 2, '#111');
+      rect(px - 16, py - 24, 32, 10, '#0f172a'); rect(px - 15, py - 23, 30, 8, '#7e22ce');
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 6px monospace'; ctx.textAlign = 'center';
+      ctx.fillText(`KAREN ${sp.tapsLeft}`, px, py - 17);
+    } else {
+      rect(px - 4, py + 3, 8, 8, '#facc15');
+      rect(px - 3, py + 10, 2, 2, '#2563eb'); rect(px + 1, py + 10, 2, 2, '#2563eb');
+      rect(px - 4, py - 5, 8, 8, '#ffdbac');
+      rect(px - 5, py - 7, 10, 3, '#713f12');
+      rect(px - 4, py - 2, 8, 3, '#007a4b');
+      rect(px - 3, py - 1, 2, 1, '#fff'); rect(px + 1, py - 1, 2, 1, '#fff');
+      rect(px + 6, py - 12, 1, 10, '#eee'); rect(px + 4, py - 18, 5, 6, '#fb7185');
+      rect(px - 14, py - 22, 28, 10, '#0f172a'); rect(px - 13, py - 21, 26, 8, '#34d399');
+      ctx.fillStyle = '#052e1c'; ctx.font = 'bold 6px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('HI-5!', px, py - 15);
+    }
+  }
+
+  function drawEmployee(ent, isPlayer) {
+    const px = ent.x * TILE;
+    const py = ent.y * TILE + Math.sin(ent.bob) * 1.3;
+    if (isPlayer) {
+      ctx.strokeStyle = ent.coffeeBoost > 0 ? '#67e8f9' : '#ffd166';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px - 8, py + 7, 16, 7);
+    }
+    rect(px - 6, py + 11, 12, 4, 'rgba(0,0,0,0.28)');
+    rect(px - 6, py + 1, 12, 10, isPlayer ? '#007a4b' : '#0d9488'); // green/teal vest
+    rect(px - 2, py + 1, 4, 9, '#f8fafc');
+    rect(px + 2, py + 3, 3, 2, '#ffd166');
+    rect(px - 4, py + 10, 3, 3, '#0f172a'); rect(px + 1, py + 10, 3, 3, '#0f172a');
+    rect(px - 5, py - 9, 10, 10, isPlayer ? '#f1c27d' : '#ffdbac');
+    rect(px - 6, py - 11, 12, 4, isPlayer ? '#2f221b' : '#6b2d5c');
+    rect(px - 5, py - 5, 10, 3, '#111');
+    rect(px - 4, py - 4, 3, 1, '#67e8f9'); rect(px + 1, py - 4, 3, 1, '#67e8f9');
+
+    // Name/status badge for Maya (coworker)
+    if (!isPlayer) {
+      rect(px - 14, py - 21, 28, 8, '#0f172a');
+      rect(px - 13, py - 20, 26, 6, ent.onLunch ? '#b45309' : '#0f766e');
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 5.5px monospace'; ctx.textAlign = 'center';
+      ctx.fillText(ent.onLunch ? 'LUNCH' : 'MAYA', px, py - 15);
+    } else if (ent.coffeeBoost > 0) {
+      softGlow(px, py, 24, 'rgba(103,232,249,0.28)');
+    }
+  }
+
+  function draw() {
+    ctx.save();
+    if (screenShake > 0) {
+      ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+    }
+
+    drawStoreHD2D();
+    for (const m of messes) drawMess(m);
+
+    const list = [];
+    for (const c of customers) list.push({ y: c.y, draw: () => drawCustomer(c) });
+    for (const sp of specials) list.push({ y: sp.y, draw: () => drawSpecial(sp) });
+    list.push({ y: coworker.y, draw: () => drawEmployee(coworker, false) });
+    list.push({ y: player.y, draw: () => drawEmployee(player, true) });
+    list.sort((a, b) => a.y - b.y);
+    for (const item of list) item.draw();
+
+    for (const p of particles) rect(p.x * TILE, p.y * TILE, p.size, p.size, p.color);
+
+    // Floating sunlit dust motes (HD-2D atmosphere!)
+    for (const m of dustMotes) {
+      ctx.fillStyle = `rgba(255, 248, 220, ${m.a})`;
+      ctx.fillRect(m.x, m.y, m.r, m.r);
+    }
+
+    // Subtle HD-2D warm vignette around edges
+    const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.34, W / 2, H / 2, W * 0.72);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(6,16,12,0.28)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 8px monospace';
+    for (const f of floaters) {
+      ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+      ctx.fillStyle = '#000';
+      ctx.fillText(f.text, f.x * TILE + 1, f.y * TILE + 1);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x * TILE, f.y * TILE);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function loop(now) {
+    if (!lastFrame) lastFrame = now;
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    update(dt);
+    draw();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // Controls
+  shiftGrid.addEventListener('click', (e) => {
+    const btn = e.target.closest('.shift-btn');
+    if (!btn) return;
+    ensureAudio(); sfx.tap();
+    selectedShift = parseInt(btn.dataset.shift, 10);
+    shiftGrid.querySelectorAll('.shift-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+
+  btnStart.addEventListener('click', () => startShift(selectedShift));
+  btnAgain.addEventListener('click', () => startShift(selectedShift));
+  btnNext.addEventListener('click', () => startShift(Math.min(2, selectedShift + 1)));
+  btnPause.addEventListener('click', () => { ensureAudio(); togglePause(); });
+  btnResume.addEventListener('click', () => { ensureAudio(); togglePause(); });
+  btnQuit.addEventListener('click', () => {
+    state = 'title'; stopBgm();
+    pauseOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    titleOverlay.classList.remove('hidden');
+  });
+
+  btnBgm.addEventListener('click', () => {
+    ensureAudio();
+    bgmEnabled = !bgmEnabled;
+    btnBgm.classList.toggle('off', !bgmEnabled);
+    btnBgm.textContent = bgmEnabled ? 'BGM' : 'MUTE';
+  });
+
+  btnMute.addEventListener('click', () => {
+    sfxMuted = !sfxMuted;
+    btnMute.classList.toggle('off', sfxMuted);
+    btnMute.textContent = sfxMuted ? 'OFF' : 'SFX';
+  });
+
+  window.addEventListener('load', () => {
+    resizeCanvas();
+    if (rafId) cancelAnimationFrame(rafId);
+    lastFrame = performance.now();
+    rafId = requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>
