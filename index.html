@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Specsavers Toybox Brawl</title>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -207,10 +206,49 @@
   .status-card { background: #fff; border: 3px solid var(--ss-green-dark); border-radius: 20px; padding: 20px 24px; text-align: center; max-width: 420px; width: 100%; box-shadow: 0 10px 0 rgba(0,55,33,0.28); }
   .status-card h2 { margin: 0 0 6px; font-family: 'Fredoka', sans-serif; font-size: 24px; color: var(--ss-green-dark); }
   .status-card p { margin: 0 0 14px; font-size: 12.5px; color: #3d594c; line-height: 1.4; }
-  .status-btns { display: flex; gap: 10px; justify-content: center; }
+  .status-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 
   #rotate-hint { display: none; position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 60; background: rgba(18,38,30,0.9); color: #fff; font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 99px; }
   @media (orientation: portrait) and (max-width: 720px) { #rotate-hint { display: block; } }
+  .menu-panel, .menu-panel *, #mp-modal, #mp-modal * { touch-action: pan-y; }
+  #mp-modal [hidden] { display: none; }
+  #mp-modal .status-card { max-height: 100%; overflow-y: auto; padding: 16px; max-width: 460px; }
+  #mp-modal h2 { margin: 0; }
+  .mp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  #mp-modal button { padding: 9px 14px; font-size: 15px; min-height: 40px; }
+  #mp-modal button:disabled { opacity: .55; cursor: wait; }
+  #mp-status { font-size: 13px; font-weight: 700; text-align: left; margin: 8px 0; }
+  #mp-profile { margin-bottom: 12px; }
+  #mp-profile label { flex: 1; min-width: 0; text-align: left; font-weight: 700; font-size: 12px; }
+  #mp-modal input:not([type=checkbox]), #mp-modal select {
+    width: 100%; min-width: 0; height: 40px; border: 2px solid #c5dbd0; border-radius: 10px;
+    padding: 6px 9px; font: 600 16px system-ui; color: var(--ink); background: white;
+    user-select: text; -webkit-user-select: text; touch-action: auto;
+  }
+  #mp-profile input, #mp-profile select { margin-top: 3px; }
+  #btn-mp-host { width: 100%; }
+  #mp-join-form { margin-top: 20px; border-top: 1px solid #cde0d6; padding-top: 14px; }
+  #mp-modal #mp-code-display { flex: 1; color: var(--ss-green-dark); background: #ecfdf5; border: 2px dashed var(--ss-green); font: 800 20px system-ui; letter-spacing: 3px; border-radius: 10px; cursor: pointer; }
+  #mp-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
+  #mp-slots > div { display: flex; align-items: center; gap: 6px; text-align: left; padding: 5px; background: #eef6ef; border-radius: 10px; font-weight: 700; font-size: 12px; min-height: 42px; overflow-wrap: anywhere; }
+  #mp-slots img { width: 30px; height: 30px; object-fit: contain; }
+  #mp-slots small { display: block; color: var(--ss-green-dark); }
+  #mp-host-actions { font-weight: 700; font-size: 13px; padding-bottom: 5px; }
+  #mp-fill-bots { accent-color: var(--ss-green); }
+  @media (max-height: 440px), (max-width: 400px) {
+    #mp-modal { padding: 6px; }
+    #mp-modal .status-card { padding: 8px 12px; }
+    #mp-modal h2 { font-size: 20px; }
+    #mp-modal button { min-height: 34px; padding: 5px 9px; font-size: 14px; }
+    #mp-profile, #mp-slots, #mp-status { margin: 5px 0; }
+    #mp-modal input:not([type=checkbox]), #mp-modal select { height: 34px; padding: 3px 6px; }
+    #mp-slots > div { min-height: 36px; padding: 3px; }
+  }
+  @media (max-width: 660px) {
+    .smash-stage-bar { flex-wrap: wrap; }
+    .menu-panel { padding: 10px; }
+    .mode-btn { min-width: 42%; }
+  }
 </style>
 </head>
 <body>
@@ -265,7 +303,7 @@
       <button class="mode-btn selected" data-mode="coop">4P Co-op (Waves)</button>
       <button class="mode-btn" data-mode="solo">4P Solo (FFA)</button>
       <button class="mode-btn" data-mode="2v2">2v2 Teams</button>
-      <button class="mode-btn" id="btn-mp-open" style="flex:0.85;background:#eef6ff;border-color:#60a5fa;color:#1e3a8a;">Lobby / Room</button>
+      <button class="mode-btn" id="btn-mp-open" style="flex:0.85;background:#eef6ff;border-color:#60a5fa;color:#1e3a8a;">Play with friends</button>
     </div>
     <div class="roster-grid" id="roster-grid"></div>
     <div class="smash-stage-bar">
@@ -285,28 +323,36 @@
   </div>
 </div>
 
-<div id="mp-modal">
+<div id="mp-modal" role="dialog" aria-modal="true" aria-labelledby="mp-title">
   <div class="status-card">
-    <h2>Mobile Room Lobby</h2>
-    <p style="margin-bottom:8px;">Play live across phones over WebRTC (PeerJS). One player hosts and shares the code; up to 3 friends join!</p>
-    <div id="mp-status" style="font-size:11.5px;font-weight:700;color:#007D4B;margin-bottom:8px;">Ready to host or join</div>
-    <div style="display:flex;gap:8px;justify-content:center;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
-      <div id="mp-code-display" style="font-family:Fredoka,sans-serif;font-size:22px;font-weight:700;letter-spacing:3px;background:#ecfdf5;border:2px solid #007D4B;color:#005533;padding:6px 14px;border-radius:10px;">----</div>
-      <button class="sec-btn" id="btn-mp-copy" style="padding:8px 12px;font-size:13px;">Copy Code</button>
-      <button class="sec-btn" id="btn-mp-link" style="padding:8px 12px;font-size:13px;">Copy Link</button>
+    <div class="mp-row">
+      <h2 id="mp-title">Play with friends</h2>
+      <button class="sec-btn" id="btn-mp-close">Back</button>
     </div>
-    <div style="display:flex;gap:6px;margin-bottom:12px;">
-      <input id="mp-join-input" maxlength="6" placeholder="Enter code" style="flex:1;padding:8px 10px;border:2px solid #c5dbd0;border-radius:10px;font-weight:700;text-transform:uppercase;">
-      <button class="sec-btn" id="btn-mp-join" style="padding:8px 14px;font-size:13px;">Join</button>
+    <div id="mp-status" role="status" aria-live="polite"></div>
+    <div class="mp-row" id="mp-profile">
+      <label>Your tag<input id="mp-name" maxlength="12" autocomplete="off" placeholder="Your name"></label>
+      <label>Fighter<select id="mp-hero"></select></label>
     </div>
-    <div id="mp-slots" style="text-align:left;font-size:12px;background:#f4faf7;border:1.5px solid #cde0d6;border-radius:10px;padding:8px 12px;margin-bottom:10px;"></div>
-    <label style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:12.5px;font-weight:700;color:#12261e;margin-bottom:12px;cursor:pointer;">
-      <input type="checkbox" id="mp-fill-bots" checked style="width:16px;height:16px;accent-color:#007D4B;">
-      Fill empty slots with AI bots
-    </label>
-    <div class="status-btns">
-      <button class="sec-btn" id="btn-mp-close">Close</button>
-      <button class="play-btn" id="btn-mp-start" style="font-size:16px;padding:10px 22px;">Start Match</button>
+    <div id="mp-setup">
+      <button class="play-btn" id="btn-mp-host">Create room</button>
+      <form class="mp-row" id="mp-join-form">
+        <input id="mp-join-input" aria-label="Room code or invite link" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Room code or invite link">
+        <button class="sec-btn" id="btn-mp-join">Join</button>
+      </form>
+    </div>
+    <div id="mp-room" hidden>
+      <div class="mp-row">
+        <button id="mp-code-display" title="Copy room code" aria-label="Copy room code"></button>
+        <button class="sec-btn" id="btn-mp-link">Copy link</button>
+        <button class="sec-btn" id="btn-mp-share">Share</button>
+      </div>
+      <input id="mp-manual-copy" aria-label="Select and copy invitation" readonly hidden>
+      <div id="mp-slots"></div>
+      <div class="mp-row" id="mp-host-actions">
+        <label><input type="checkbox" id="mp-fill-bots" checked> Fill with bots</label>
+        <button class="play-btn" id="btn-mp-start">Start match</button>
+      </div>
     </div>
   </div>
 </div>
@@ -317,6 +363,7 @@
     <p id="status-msg">Deal damage to charge your golden FINISHER!</p>
     <div class="status-btns">
       <button class="sec-btn" id="btn-roster">Switch Hero</button>
+      <button class="sec-btn" id="btn-lobby" hidden>Lobby</button>
       <button class="play-btn" id="btn-resume" style="font-size:16px;padding:10px 22px;">Resume</button>
     </div>
   </div>
@@ -666,7 +713,7 @@
       const side = i % 2 === 0 ? -1 : 1;
       const x = side < 0 ? 220 + Math.random() * 540 : 1840 + Math.random() * 540;
       const maxHp = (enemyType === 'brute' ? 92 : (enemyType === 'eyeball' ? 40 : 56)) + wNum * 12;
-      enemies.push({
+      enemies.push({ id: ++entityId,
         enemyType, x, y: FLOOR_Y, vx: 0, vy: 0, facing: -side,
         hp: maxHp, maxHp, speed: enemyType === 'eyeball' ? 205 : (enemyType === 'brute' ? 120 : 155),
         atkCd: 0.9 + Math.random() * 1.1, stun: 0, walkPhase: Math.random() * 6,
@@ -679,51 +726,66 @@
 
   function updateSkillButtonsUI() {
     document.getElementById('jump-svg').innerHTML = ICONS.jump;
-    const p = actors[mpRole === 'client' ? mySlotIdx : 0] || actors[0]; if (!p) return;
+    const p = actors.find(a => a.isPlayer); if (!p) return;
     [0, 1, 2].forEach(i => {
       document.getElementById(`s${i + 1}-svg`).innerHTML = ICONS[p.cfg.skills[i].iconKey];
       document.getElementById(`s${i + 1}-lbl`).textContent = p.cfg.skills[i].name;
     });
   }
 
+  let partyKey = '';
   function renderPartyHUD() {
+    // Rebuild only on changes, not sixty times per second on each phone.
+    const local = actors.find(a => a.isPlayer);
+    const key = JSON.stringify([gameMode, actors.map(a => [
+      a.displayName, a.isPlayer, a.team, a.bot, a.hp, a.maxHp, a.shield, a.kos, Math.round(a.finisher)
+    ])]);
+    if (partyKey === key) return;
+    partyKey = key;
     const bar = document.getElementById('party-bar');
     bar.innerHTML = '';
     actors.forEach(a => {
-      const foe = !a.isPlayer && (gameMode === 'solo' || (gameMode === '2v2' && a.team === 1));
+      const foe = !a.isPlayer && (gameMode === 'solo' || (gameMode === '2v2' && a.team !== local?.team));
       const card = document.createElement('div');
       card.className = 'party-card' + (a.isPlayer ? ' is-player' : (foe ? ' is-foe' : ''));
       const pct = Math.max(0, Math.min(100, (a.hp / a.maxHp) * 100));
       const spct = Math.max(0, Math.min(100, (a.shield / a.maxShield) * 100));
-      const tag = a.isPlayer ? 'YOU' : (gameMode === 'solo' ? `KO ${a.kos}` : (gameMode === '2v2' ? (a.team === 0 ? 'GRN' : 'RED') : 'AI'));
-      card.innerHTML = `<div class="party-card-head"><span>${a.displayName || (a.isPlayer ? customPlayerName : a.cfg.name)}</span><span class="party-tag">${tag}</span></div><div class="hp-track"><div class="hp-fill${pct < 30 ? ' low' : ''}" style="width:${pct}%"></div></div><div class="shield-fill" style="width:${spct}%"></div><div class="fin-fill" style="width:${Math.min(100, Math.round(a.finisher || 0))}%"></div>`;
+      const tag = a.isPlayer ? 'YOU' : (gameMode === 'solo' ? `KO ${a.kos}` : (gameMode === '2v2' ? (a.team === 0 ? 'GRN' : 'RED') : a.bot ? 'AI' : 'ALLY'));
+      card.innerHTML = `<div class="party-card-head"><span></span><span class="party-tag">${tag}</span></div><div class="hp-track"><div class="hp-fill${pct < 30 ? ' low' : ''}" style="width:${pct}%"></div></div><div class="shield-fill" style="width:${spct}%"></div><div class="fin-fill" style="width:${Math.min(100, Math.round(a.finisher || 0))}%"></div>`;
+      card.querySelector('span').textContent = a.displayName || a.cfg.name;
       bar.appendChild(card);
     });
   }
 
   function startGame() {
+    if (mpRole === 'client') return;
+    resetMatchControls();
+    matchId++;
+    seats.clear();
+    clientConns.forEach(c => {
+      c.ack = 0;
+      seats.set(c.slot, seatFor(c));
+    });
     sfx.unlock(); sfx.win();
     clearEntities();
     score = 0; wave = 1; koScores = { green: 0, rival: 0 };
 
     const team = pickTeam();
-    const remoteBySlot = new Map();
-    clientConns.forEach(c => remoteBySlot.set(c.slot, c));
     const slotHero = (i) => {
       if (i === 0) return HEROES[selectedHeroIdx] || team[0];
-      const rc = remoteBySlot.get(i);
+      const rc = clientConns.get(i);
       if (rc) return HEROES[rc.heroIdx] || team[i] || HEROES[0];
       return team[i] || HEROES[i % HEROES.length];
     };
     const slotName = (i, h) => {
       if (i === 0) return customPlayerName;
-      const rc = remoteBySlot.get(i);
+      const rc = clientConns.get(i);
       if (rc) return rc.name;
       return h.name;
     };
     const activeSlots = [0];
     for (let i = 1; i < 4; i++) {
-      if (remoteBySlot.has(i) || mpFillBots) activeSlots.push(i);
+      if (mpRole === 'solo' || clientConns.has(i) || mpFillBots) activeSlots.push(i);
     }
     const spawns = gameMode === 'coop'
       ? [
@@ -745,11 +807,14 @@
           { x: PLATFORMS[1].x + 560, y: PLATFORMS[1].y, team: 2 },
           { x: PLATFORMS[2].x + 220, y: PLATFORMS[2].y, team: 3 }
         ];
-    activeSlots.forEach(i => {
+    activeSlots.forEach((i,index) => {
       const h = slotHero(i);
-      const sp = spawns[i];
+      // Without bots, seat the first two humans on opposite sides.
+      const balanced = gameMode === '2v2' && mpRole === 'host' && !mpFillBots;
+      const sp = spawns[balanced ? [0,2,1,3][index] : i];
       const act = createActor(h, i === 0, sp.x, sp.y, sp.team);
       act.slot = i;
+      act.bot = i !== 0 && !clientConns.has(i);
       act.displayName = slotName(i, h);
       actors.push(act);
     });
@@ -761,6 +826,11 @@
     document.getElementById('status-modal').classList.remove('active');
     document.getElementById('hud').classList.add('active');
     lastTime = performance.now();
+    if (mpRole === 'host') {
+      const start = startPacket();
+      clientConns.forEach(c => send(c.conn,start));
+      broadcastStateToClients(true);
+    }
   }
 
   function spawnPopup(text, x, y, color = '#007D4B', size = 20) { popups.push({ text, x, y, vy: -58, age: 0, life: 0.72, color, size }); }
@@ -822,7 +892,7 @@
   }
 
   function fireProjectile(src, opts) {
-    projectiles.push({
+    projectiles.push({ id: ++entityId,
       owner: src, x: src.x + src.facing * 36, y: src.y - 48,
       vx: src.facing * (opts.speed || 680), vy: opts.vy || 0,
       dmg: opts.dmg || 16, r: opts.r || 18, life: opts.life || 1.1, age: 0,
@@ -867,11 +937,16 @@
     }
   }
 
+  function jumpMotion(a) {
+    a.vy = a.jumpsLeft === a.cfg.maxJumps ? -710 : -630;
+    a.grounded = false;
+    a.jumpsLeft--;
+  }
+
   function performJump(a) {
     if (!a.alive) return;
     if (a.jumpsLeft > 0) {
-      a.vy = a.jumpsLeft === a.cfg.maxJumps ? -710 : -630;
-      a.grounded = false; a.jumpsLeft--;
+      jumpMotion(a);
       if (a.isPlayer) sfx.jump();
       spawnBurst(a.x, a.y - 6, '#7dd3fc', 4);
     }
@@ -945,8 +1020,8 @@
 
   // --- INPUT ---
   window.addEventListener('keydown', e => {
+    if (gameState !== 'playing' || localMenu || (mpRole === 'client' && !roomReady)) return;
     keys[e.code] = true;
-    if (gameState !== 'playing') return;
     if (e.code === 'Space') e.preventDefault();
     if (mpRole === 'client') {
       if (e.code === 'Space') sendClientInput({ jump: true });
@@ -1028,20 +1103,68 @@
   document.addEventListener('webkitfullscreenchange', syncFsButtons);
 
   document.getElementById('btn-mute').addEventListener('click', () => { sfx.muted = !sfx.muted; document.getElementById('btn-mute').textContent = sfx.muted ? '🔇' : '🔊'; });
+  function clearControls() {
+    for (const code in keys) keys[code] = false;
+    autoAttackHeld = false;
+    resetJoy();
+    document.querySelectorAll('.act-btn.pressed').forEach(b => b.classList.remove('pressed'));
+  }
+  window.addEventListener('blur',clearControls);
+
+  function resetMatchControls() {
+    clearControls();
+    syncTimer = 0;
+    pendingInputs = [];
+    inputSeq = 0;
+    frames = [];
+    localMenu = false;
+    clientConns.forEach(c => { c.input = newInput(); });
+    el('btn-pause').textContent = mpRole === 'client' ? '☰' : '⏸';
+    el('btn-pause').title = mpRole === 'client' ? 'Match menu' : 'Pause';
+    el('btn-resume').hidden = false;
+    el('btn-lobby').hidden = mpRole !== 'host';
+    el('btn-roster').textContent = mpRole === 'solo' ? 'Switch Hero' : mpRole === 'host' ? 'End room' : 'Leave room';
+  }
+
+  let localMenu = false;
   document.getElementById('btn-pause').addEventListener('click', () => {
-    if (gameState === 'playing') {
-      gameState = 'paused'; document.getElementById('status-title').textContent = 'Paused';
-      document.getElementById('status-msg').textContent = 'Dodge the sweeping lamp beam before it flashes!';
-      document.getElementById('btn-resume').textContent = 'Resume'; document.getElementById('status-modal').classList.add('active');
-    }
+    if (gameState !== 'playing') return;
+    clearControls();
+    localMenu = mpRole === 'client';
+    if (!localMenu) gameState = 'paused';
+    el('status-title').textContent = localMenu ? 'Room ' + mpRoom : 'Paused';
+    el('status-msg').textContent = localMenu ? 'The match continues while this menu is open.' :
+      mpRole === 'host' ? 'Room ' + mpRoom + ' · Paused for everyone.' : 'Ready to jump back in?';
+    el('btn-resume').textContent = localMenu ? 'Back to match' : 'Resume';
+    el('status-modal').classList.add('active');
+    broadcastStateToClients(true);
   });
   document.getElementById('btn-resume').addEventListener('click', () => {
-    if (gameState === 'victory' || gameState === 'defeat') startGame();
-    else { gameState = 'playing'; document.getElementById('status-modal').classList.remove('active'); lastTime = performance.now(); }
+    if (mpRole === 'client' && !localMenu) return;
+    if (gameState === 'victory' || gameState === 'defeat') {
+      if (mpRole === 'host' && !mpFillBots && gameMode !== 'coop' && !clientConns.size) {
+        reopenLobby();
+      } else startGame();
+      return;
+    }
+    localMenu = false;
+    gameState = 'playing';
+    el('status-modal').classList.remove('active');
+    lastTime = performance.now();
+    broadcastStateToClients(true);
   });
-  document.getElementById('btn-roster').addEventListener('click', () => {
-    document.getElementById('status-modal').classList.remove('active'); document.getElementById('hud').classList.remove('active');
-    document.getElementById('menu-overlay').classList.remove('hidden'); gameState = 'menu'; updateMenuPreview();
+  function reopenLobby() {
+    if (mpRole !== 'host') return;
+    returnToMenu();
+    seats.clear();
+    clientConns.forEach(c => seats.set(c.slot, seatFor(c)));
+    showRoom();
+    publishLobby();
+  }
+  document.getElementById('btn-lobby').onclick = reopenLobby;
+  document.getElementById('btn-roster').onclick = () => leaveRoom();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && mpRole === 'host' && gameState === 'playing') el('btn-pause').click();
   });
 
   // --- UNIQUE CHARACTER RENDERER (Distinct looks for all 8 heroes!) ---
@@ -1137,7 +1260,7 @@
   }
 
   function drawCharacter(a, isEnemy = false) {
-    const x = a.x, y = a.y;
+    const x = a.x + (a.offsetX || 0), y = a.y + (a.offsetY || 0);
     const bob = a.grounded && Math.abs(a.vx) > 25 ? Math.abs(Math.sin(a.walkPhase)) * 5.5 : 0;
     const isBrando = !isEnemy && a.cfg.id === 'brando';
     const scale = isEnemy ? (a.enemyType === 'brute' ? 1.24 : 0.96) : (isBrando ? 1.14 : 1.0);
@@ -1188,11 +1311,39 @@
       const barCol = gameMode === '2v2' ? (a.team === 0 ? '#22c55e' : '#ef4444') : (a.isPlayer ? '#facc15' : '#22c55e');
       ctx.font = '700 12px Fredoka, sans-serif'; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(10,30,22,0.78)'; roundRect(ctx, x - 28, y - 138, 56, 16, 8); ctx.fill();
-      ctx.fillStyle = a.isPlayer ? '#fde047' : '#fff'; ctx.fillText(a.isPlayer ? customPlayerName : a.cfg.name, x, y - 126);
+      ctx.fillStyle = a.isPlayer ? '#fde047' : '#fff'; ctx.fillText(a.displayName || a.cfg.name, x, y - 126, 54);
       ctx.fillStyle = 'rgba(10,20,16,0.78)'; roundRect(ctx, x - 26, y - 119, 52, 8, 4); ctx.fill();
       ctx.fillStyle = barCol; roundRect(ctx, x - 25, y - 118, Math.max(0, 50 * hpPct), 6, 3); ctx.fill();
       if (shPct > 0.02) { ctx.fillStyle = '#38bdf8'; roundRect(ctx, x - 25, y - 111, 50 * shPct, 2.5, 1); ctx.fill(); }
     }
+  }
+
+  function moveFighter(a,mx,dt) {
+    const spd = a.cfg.speed * (a.driveTimer > 0 ? 1.3 : 1.0) * (a.speedBoost > 0 ? 1.28 : 1.0) * (a.turboTimer > 0 ? 1.35 : 1.0);
+    a.vx += (mx * spd - a.vx) * Math.min(1, dt * 11);
+    if (Math.abs(mx) > 0.12) a.facing = mx > 0 ? 1 : -1;
+
+    const prevY = a.y;
+    a.x += a.vx * dt; a.vy += GRAVITY * dt; a.y += a.vy * dt;
+    a.grounded = false;
+
+    // 1) Check diagonal Snellen Eye-Chart Ramp!
+    const ry = rampYAt(a.x);
+    if (ry !== null && a.vy >= -40 && a.dropTimer <= 0 && prevY <= ry + 26 && a.y >= ry - 12) {
+      a.y = ry; a.vy = 0; a.grounded = true; a.jumpsLeft = a.cfg.maxJumps;
+    }
+    // 2) Check integrated pass-through platforms
+    if (!a.grounded && a.vy >= 0 && a.dropTimer <= 0) {
+      for (const pl of PLATFORMS) {
+        if (a.x >= pl.x - 16 && a.x <= pl.x + pl.w + 16 && prevY <= pl.y + 16 && a.y >= pl.y) {
+          a.y = pl.y; a.vy = 0; a.grounded = true; a.jumpsLeft = a.cfg.maxJumps; break;
+        }
+      }
+    }
+    // 3) Check main maple floor
+    if (!a.grounded && a.y >= FLOOR_Y) { a.y = FLOOR_Y; a.vy = 0; a.grounded = true; a.jumpsLeft = a.cfg.maxJumps; }
+
+    a.x = Math.max(100, Math.min(STAGE_W - 100, a.x));
   }
 
   function step(dt) {
@@ -1200,48 +1351,27 @@
     if (gameState !== 'playing') return;
 
     if (mpRole === 'client') {
-      const me = actors.find(a => a.isPlayer) || actors[mySlotIdx] || actors[0];
+      if (!roomReady) return;
+      const me = actors.find(a => a.isPlayer);
       syncTimer += dt;
-      if (syncTimer >= 0.04) {
-        syncTimer = 0;
-        const extra = (autoAttackHeld && me && me.cds[0] <= 0) ? { skill: 0 } : null;
-        sendClientInput(extra);
+      if (syncTimer >= NET_STEP) {
+        syncTimer %= NET_STEP;
+        sendClientInput(autoAttackHeld && me.cds[0] <= 0 ? {skill:0} : null);
       }
+      interpolateWorld(dt);
+      predict(me,readControls(),dt);
+      me.offsetX = (me.offsetX || 0)*Math.exp(-19*dt);
+      me.offsetY = (me.offsetY || 0)*Math.exp(-19*dt);
       // Smooth local animation updates for effects
       for (let i = fxRings.length - 1; i >= 0; i--) { fxRings[i].age += dt; if (fxRings[i].age >= fxRings[i].life) fxRings.splice(i, 1); }
       for (let i = slashArcs.length - 1; i >= 0; i--) { slashArcs[i].age += dt; if (slashArcs[i].age >= slashArcs[i].life) slashArcs.splice(i, 1); }
       for (let i = popups.length - 1; i >= 0; i--) { const pp = popups[i]; pp.age += dt; if (pp.age >= pp.life) { popups.splice(i, 1); continue; } pp.y += pp.vy * dt; }
       actors.forEach(a => {
-        if (a.alive && Math.abs(a.vx) > 25) a.walkPhase += dt * 13;
+        if (a.alive && a.grounded && Math.abs(a.vx) > 25) a.walkPhase += dt * 13;
+        a.swingAnim = Math.max(0,a.swingAnim-dt);
         for (let i = 0; i < 3; i++) a.cds[i] = Math.max(0, a.cds[i] - dt);
       });
-      if (me && me.alive) {
-        cam.x += (me.x + me.facing * 50 - cam.x) * Math.min(1, dt * 6.5);
-        cam.y += (me.y - 110 - cam.y) * Math.min(1, dt * 5.2);
-      }
-      const halfW = (window.innerWidth * 0.5) / viewScale;
-      const halfH = (window.innerHeight * 0.5) / viewScale;
-      cam.x = Math.max(halfW, Math.min(STAGE_W - halfW, cam.x));
-      cam.y = Math.max(halfH, Math.min(STAGE_H - halfH, cam.y));
-      screenShake = Math.max(0, screenShake - dt * 28);
-      if (gameMode === 'coop') { document.getElementById('hud-wave').textContent = `WAVE ${wave} / ${TOTAL_WAVES}`; document.getElementById('hud-score').textContent = `${score} PTS`; }
-      else if (gameMode === '2v2') { document.getElementById('hud-wave').textContent = `2v2 · TO ${TEAM_KO_GOAL}`; document.getElementById('hud-score').textContent = `GRN ${koScores.green} – ${koScores.rival} RED`; }
-      else { document.getElementById('hud-wave').textContent = `SOLO FFA · TO ${SOLO_KO_GOAL}`; document.getElementById('hud-score').textContent = `${me ? me.kos : 0} KOs`; }
-      renderPartyHUD();
-      if (me) {
-        const fp = Math.min(100, Math.round(me.finisher || 0));
-        const fb = document.getElementById('fin-badge');
-        const btnFin = document.getElementById('btn-fin');
-        fb.textContent = fp >= 100 ? 'FINISHER READY!' : `Finisher: ${fp}%`;
-        fb.classList.toggle('flash-warn', fp >= 100);
-        btnFin.classList.toggle('ready', fp >= 100);
-        [0, 1, 2].forEach(i => {
-          const btn = document.getElementById(`btn-s${i + 1}`), ring = btn.querySelector('circle'), txt = document.getElementById(`s${i + 1}-cd`);
-          const cd = me.cds[i], maxCd = me.cfg.skills[i].cd;
-          if (cd > 0.05) { btn.classList.add('on-cd'); txt.textContent = cd > 1 ? Math.ceil(cd) : cd.toFixed(1); ring.setAttribute('stroke-dashoffset', `${289 * (1 - cd / maxCd)}`); }
-          else { btn.classList.remove('on-cd'); txt.textContent = ''; ring.setAttribute('stroke-dashoffset', '289'); }
-        });
-      }
+      updateCameraAndHud(me,dt);
       return;
     }
 
@@ -1265,73 +1395,41 @@
       if (a.cfg.id === 'stef') a.springTimer = Math.max(0, a.springTimer - dt);
 
       let mx = 0;
-      if (true) {
-        const remoteEntry = mpRole === 'host' ? Array.from(clientConns.values()).find(c => c.slot === a.slot) : null;
-      if (remoteEntry) {
-          mx = remoteEntry.input.mx;
-          if (remoteEntry.input.down && a.grounded && a.y < FLOOR_Y - 10) { a.dropTimer = 0.28; a.grounded = false; a.vy = Math.max(a.vy, 210); }
-          else if (remoteEntry.input.down && !a.grounded && a.vy > 0) { a.vy = Math.max(a.vy, 760); }
-          if (remoteEntry.input.jump) { remoteEntry.input.jump = false; performJump(a); }
-          if (Array.isArray(remoteEntry.input.skills) && remoteEntry.input.skills.length) {
-            while (remoteEntry.input.skills.length) castSkill(a, remoteEntry.input.skills.shift());
-          }
-          if (remoteEntry.input.finisher) { remoteEntry.input.finisher = false; castFinisher(a); }
+      const remote = clientConns.get(a.slot);
+      if (remote) {
+        if (performance.now() - remote.lastInput > 500) {
+          remote.input = {...newInput(), seq:remote.input.seq};
+          remote.lastInput = undefined;
+        }
+        const input = remote.input;
+        remote.ack = input.seq;
+        mx = input.mx;
+        dropThrough(a,input.down);
+        if (input.jump) { input.jump = false; performJump(a); }
+        while (input.skills.length) castSkill(a,input.skills.shift());
+        if (input.finisher) { input.finisher = false; castFinisher(a); }
       } else if (a.isPlayer) {
-          mx = joyInput.x;
-          if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
-          if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
-          mx = Math.max(-1, Math.min(1, mx));
-          const downHeld = keys['KeyS'] || keys['ArrowDown'] || joyInput.y > 0.58;
-          if (downHeld && a.grounded && a.y < FLOOR_Y - 10) {
-            a.dropTimer = 0.28; a.grounded = false; a.vy = Math.max(a.vy, 210);
-          } else if (downHeld && !a.grounded && a.vy > 0) {
-            a.vy = Math.max(a.vy, 760);
-          }
-        } else {
-          {
-            const pool = gameMode === 'coop' ? enemies : actors.filter(o => o.alive && isHostile(a, o));
-            if (pool.length) {
-              const tg = pool.reduce((b, e) => Math.hypot(e.x - a.x, e.y - a.y) < Math.hypot(b.x - a.x, b.y - a.y) ? e : b);
-              const dx = tg.x - a.x, dy = tg.y - a.y;
-              if (Math.abs(dx) > 180) mx = Math.sign(dx);
-              if (dy < -100 && a.grounded && Math.random() < 0.04) performJump(a);
-              else if (dy > 110 && a.grounded && a.y < FLOOR_Y - 10 && Math.random() < 0.04) { a.dropTimer = 0.28; a.grounded = false; }
-              a.facing = dx >= 0 ? 1 : -1;
-              if (Math.abs(dx) < 320 && a.cds[1] <= 0 && Math.random() < 0.025) castSkill(a, 1);
-              else if (Math.abs(dx) < 260 && a.cds[2] <= 0 && Math.random() < 0.015) castSkill(a, 2);
-              else if (Math.abs(dx) < 160 && a.cds[0] <= 0) castSkill(a, 0);
-            }
-          }
+        const input = readControls();
+        mx = input.mx;
+        dropThrough(a,input.down);
+      } else if (a.bot) {
+        const pool = gameMode === 'coop' ? enemies : actors.filter(o => o.alive && isHostile(a, o));
+        if (pool.length) {
+          const tg = pool.reduce((b, e) => Math.hypot(e.x - a.x, e.y - a.y) < Math.hypot(b.x - a.x, b.y - a.y) ? e : b);
+          const dx = tg.x - a.x, dy = tg.y - a.y;
+          if (Math.abs(dx) > 180) mx = Math.sign(dx);
+          if (dy < -100 && a.grounded && Math.random() < 0.04) performJump(a);
+          else if (dy > 110 && a.grounded && a.y < FLOOR_Y - 10 && Math.random() < 0.04) { a.dropTimer = 0.28; a.grounded = false; }
+          a.facing = dx >= 0 ? 1 : -1;
+          if (Math.abs(dx) < 320 && a.cds[1] <= 0 && Math.random() < 0.025) castSkill(a, 1);
+          else if (Math.abs(dx) < 260 && a.cds[2] <= 0 && Math.random() < 0.015) castSkill(a, 2);
+          else if (Math.abs(dx) < 160 && a.cds[0] <= 0) castSkill(a, 0);
         }
       }
 
       a.powerBuffTimer = Math.max(0, (a.powerBuffTimer || 0) - dt);
       a.turboTimer = Math.max(0, (a.turboTimer || 0) - dt);
-      const spd = a.cfg.speed * (a.driveTimer > 0 ? 1.3 : 1.0) * (a.speedBoost > 0 ? 1.28 : 1.0) * (a.turboTimer > 0 ? 1.35 : 1.0);
-      a.vx += (mx * spd - a.vx) * Math.min(1, dt * 11);
-      if (Math.abs(mx) > 0.12) a.facing = mx > 0 ? 1 : -1;
-
-      const prevY = a.y;
-      a.x += a.vx * dt; a.vy += GRAVITY * dt; a.y += a.vy * dt;
-      a.grounded = false;
-
-      // 1) Check diagonal Snellen Eye-Chart Ramp!
-      const ry = rampYAt(a.x);
-      if (ry !== null && a.vy >= -40 && a.dropTimer <= 0 && prevY <= ry + 26 && a.y >= ry - 12) {
-        a.y = ry; a.vy = 0; a.grounded = true; a.jumpsLeft = a.cfg.maxJumps;
-      }
-      // 2) Check integrated pass-through platforms
-      if (!a.grounded && a.vy >= 0 && a.dropTimer <= 0) {
-        for (const pl of PLATFORMS) {
-          if (a.x >= pl.x - 16 && a.x <= pl.x + pl.w + 16 && prevY <= pl.y + 16 && a.y >= pl.y) {
-            a.y = pl.y; a.vy = 0; a.grounded = true; a.jumpsLeft = a.cfg.maxJumps; break;
-          }
-        }
-      }
-      // 3) Check main maple floor
-      if (!a.grounded && a.y >= FLOOR_Y) { a.y = FLOOR_Y; a.vy = 0; a.grounded = true; a.jumpsLeft = a.cfg.maxJumps; }
-
-      a.x = Math.max(100, Math.min(STAGE_W - 100, a.x));
+      moveFighter(a,mx,dt);
       if (a.grounded && Math.abs(a.vx) > 25) a.walkPhase += dt * 13;
     });
 
@@ -1371,7 +1469,7 @@
         const tg = pool.find(e => Math.hypot(e.x - t.x, e.y - t.y) < 420);
         if (tg) {
           t.fireCd = 0.72; sfx.laser();
-          projectiles.push({ owner: t.owner, x: t.x, y: t.y - 22, vx: Math.sign(tg.x - t.x || 1) * 760, vy: 0, dmg: 8, r: 10, life: 0.7, age: 0, color: '#fde047', kind: 'beam', stun: 0, kx: 150, ky: -120, label: 'ZAP!' });
+          projectiles.push({ id: ++entityId, owner: t.owner, x: t.x, y: t.y - 22, vx: Math.sign(tg.x - t.x || 1) * 760, vy: 0, dmg: 8, r: 10, life: 0.7, age: 0, color: '#fde047', kind: 'beam', stun: 0, kx: 150, ky: -120, label: 'ZAP!' });
         }
       }
       if (t.life <= 0) turrets.splice(i, 1);
@@ -1444,7 +1542,8 @@
           spawnWave(wave + 1);
         } else { gameState = 'victory'; sfx.win(); document.getElementById('status-title').textContent = '20/20 Victory!'; document.getElementById('status-msg').textContent = `Cleared all ${TOTAL_WAVES} waves · ${score} pts!`; document.getElementById('btn-resume').textContent = 'Play Again'; document.getElementById('status-modal').classList.add('active'); }
       }
-      if (player && !player.alive) { gameState = 'defeat'; document.getElementById('status-title').textContent = "Should've Gone to Specsavers!"; document.getElementById('status-msg').textContent = `Wave ${wave} · ${score} pts.`; document.getElementById('btn-resume').textContent = 'Try Again'; document.getElementById('status-modal').classList.add('active'); }
+      const teamOut = mpRole === 'host' ? !actors.some(a => a.alive && !a.bot) : player && !player.alive;
+      if (teamOut && gameState === 'playing') { gameState = 'defeat'; document.getElementById('status-title').textContent = "Should've Gone to Specsavers!"; document.getElementById('status-msg').textContent = `Wave ${wave} · ${score} pts.`; document.getElementById('btn-resume').textContent = 'Try Again'; document.getElementById('status-modal').classList.add('active'); }
     } else if (gameMode === '2v2') {
       if (koScores.green >= TEAM_KO_GOAL || koScores.rival >= TEAM_KO_GOAL) {
         const won = koScores.green >= TEAM_KO_GOAL; gameState = won ? 'victory' : 'defeat'; if (won) sfx.win();
@@ -1456,16 +1555,27 @@
       const winner = actors.find(a => a.kos >= SOLO_KO_GOAL);
       if (winner) {
         const won = winner.isPlayer; gameState = won ? 'victory' : 'defeat'; if (won) sfx.win();
-        document.getElementById('status-title').textContent = won ? 'Solo Champion!' : `${winner.cfg.name} Wins!`;
+        document.getElementById('status-title').textContent = mpRole === 'host' ? winner.displayName + ' wins!' : won ? 'Solo Champion!' : winner.cfg.name + ' wins!';
         document.getElementById('status-msg').textContent = `First to ${SOLO_KO_GOAL} KOs · Yours: ${player ? player.kos : 0}`;
         document.getElementById('btn-resume').textContent = 'Play Again'; document.getElementById('status-modal').classList.add('active');
       }
     }
 
-    // Smooth Smash Bros zoomed camera follow!
-    if (player && player.alive) {
-      cam.x += (player.x + player.facing * 50 - cam.x) * Math.min(1, dt * 6.5);
-      cam.y += (player.y - 110 - cam.y) * Math.min(1, dt * 5.2);
+    updateCameraAndHud(player,dt);
+    if (mpRole === 'host' && clientConns.size) {
+      syncTimer += dt;
+      if (gameState !== 'playing' || syncTimer >= NET_STEP) {
+        syncTimer %= NET_STEP;
+        broadcastStateToClients(gameState !== 'playing');
+      }
+    }
+  }
+
+  function updateCameraAndHud(player,dt) {
+    const focus = player?.alive ? player : actors.find(a => a.alive && !a.bot);
+    if (focus) {
+      cam.x += (focus.x + (focus.offsetX || 0) + focus.facing * 50 - cam.x) * Math.min(1, dt * 6.5);
+      cam.y += (focus.y + (focus.offsetY || 0) - 110 - cam.y) * Math.min(1, dt * 5.2);
     }
     const halfW = (window.innerWidth * 0.5) / viewScale;
     const halfH = (window.innerHeight * 0.5) / viewScale;
@@ -1496,10 +1606,6 @@
       });
     }
 
-    if (mpRole === 'host' && clientConns.size > 0) {
-      syncTimer += dt;
-      if (syncTimer >= 0.045) { syncTimer = 0; broadcastStateToClients(); }
-    }
   }
 
   const projectileArt = {
@@ -1641,248 +1747,669 @@
 
   function animate(now) {
     loopId = requestAnimationFrame(animate);
-    const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
+    const dt = Math.max(0,Math.min(0.05, (now - lastTime) / 1000)); lastTime = now;
     step(dt); render();
   }
 
-  // --- REAL CROSS-PHONE MULTIPLAYER (PeerJS WebRTC Host/Client) ---
+  // The host owns the roster, physics and match transitions. Guests only send inputs.
   const PEER_PREFIX = 'specrush-brawl-';
-  let mpRoom = '';
-  let mpRole = 'solo'; // 'solo' | 'host' | 'client'
-  let peerObj = null;
-  let hostConn = null;
-  let clientConns = new Map(); // peerId -> { conn, slot, name, heroIdx, input }
-  let mpFillBots = true;
-  let mySlotIdx = 0;
-  let syncTimer = 0;
+  const PROTOCOL = 2;
+  const MODES = { coop: 'Co-op', solo: 'Free for all', '2v2': 'Teams' };
+  const el = id => document.getElementById(id);
+  let mpRole = 'solo', mpRoom = '', mySlotIdx = 0, mpFillBots = true;
+  let peerObj = null, hostConn = null, roomReady = false;
+  const clientConns = new Map(); // slot -> accepted guest
+  const seats = new Map(); // reserved for returning guests during a match
+  let attempt = 0, deadline, retryTimer, lastHostMessage = 0;
+  let syncTimer = 0, matchId = 0;
+  const newInput = () => ({ mx: 0, down: false, jump: false, skills: [], finisher: false, seq: 0 });
+  const profile = () => ({ name: customPlayerName, heroIdx: selectedHeroIdx });
 
-  function genRoomCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let out = '';
-    for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
-    return out;
+  // Load only for multiplayer, so a CDN outage doesn't block local games.
+  let loadingPeer;
+  function loadPeer() {
+    if (window.Peer) return Promise.resolve();
+    if (loadingPeer) return loadingPeer;
+    loadingPeer = new Promise((resolve, reject) => {
+      const urls = ['https://cdn.jsdelivr.net/npm/', 'https://unpkg.com/'];
+      function load() {
+        if (!urls.length) return reject(new Error('Could not load multiplayer. Check your connection and try again.'));
+        const script = document.createElement('script');
+        script.src = urls.shift() + 'peerjs@1.5.5/dist/peerjs.min.js';
+        script.crossOrigin = 'anonymous';
+        script.integrity = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
+        const timeout = setTimeout(next, 4500);
+        function next() {
+          clearTimeout(timeout);
+          script.onload = script.onerror = null;
+          script.remove();
+          if (window.Peer) resolve();
+          else load();
+        }
+        script.onload = script.onerror = next;
+        document.head.appendChild(script);
+      }
+      load();
+    }).finally(() => { loadingPeer = null; });
+    return loadingPeer;
   }
-  function setMpStatus(msg, isErr = false) {
-    const el = document.getElementById('mp-status');
-    if (el) { el.textContent = msg; el.style.color = isErr ? '#dc2626' : '#007D4B'; }
+
+  function setMpStatus(message, error = false) {
+    el('mp-status').textContent = message;
+    el('mp-status').style.color = error ? '#b91c1c' : '#007D4B';
   }
-  function renderMpSlots() {
-    document.getElementById('mp-code-display').textContent = mpRoom || '----';
-    const lines = [];
-    if (mpRole === 'client') {
-      lines.push(`<b>You (P${mySlotIdx + 1}):</b> ${customPlayerName} (${HEROES[selectedHeroIdx].name})`);
-      lines.push(`<i>Waiting for Host to press Start Match…</i>`);
-    } else {
-      lines.push(`<b>P1 (Host):</b> ${customPlayerName} (${HEROES[selectedHeroIdx].name}) — Ready`);
-      let s = 2;
-      clientConns.forEach(c => {
-        if (s <= 4) lines.push(`<b>P${s++}:</b> ${c.name} (${HEROES[c.heroIdx]?.name || 'Specs'}) — Connected`);
-      });
-      while (s <= 4) lines.push(`<b>P${s++}:</b> <i>${mpFillBots ? 'AI Bot fill' : 'Empty (Bots OFF)'}</i>`);
+
+  function showRoom() {
+    const host = mpRole === 'host';
+    el('status-modal').classList.remove('active');
+    el('mp-modal').classList.add('active');
+    el('mp-setup').hidden = mpRole !== 'solo';
+    el('mp-room').hidden = !roomReady;
+    el('mp-host-actions').hidden = !host;
+    el('mp-profile').hidden = mpRole !== 'solo' && !roomReady;
+    el('mp-code-display').textContent = mpRoom;
+    el('btn-mp-share').hidden = !navigator.share;
+    el('btn-mp-close').textContent = roomReady ? (host ? 'End room' : 'Leave') : (mpRole === 'solo' ? 'Back' : 'Cancel');
+    el('btn-mp-host').textContent = 'Create room · ' + MODES[gameMode];
+    el('mp-name').value = customPlayerName === 'Player 1' ? '' : customPlayerName;
+    el('mp-hero').value = selectedHeroIdx;
+    el('mp-manual-copy').hidden = true;
+  }
+
+  function drawLobby(data) {
+    const host = mpRole === 'host';
+    const slots = el('mp-slots');
+    slots.replaceChildren();
+    for (let slot = 0; slot < 4; slot++) {
+      const player = data.players.find(p => p.slot === slot);
+      const row = document.createElement('div');
+      const info = document.createElement('span');
+      info.textContent = 'P' + (slot + 1) + ' · ' + (player ? player.name : data.bots ? 'Bot' : 'Open');
+      if (player) {
+        const hero = HEROES[player.heroIdx] || HEROES[0];
+        const portrait = new Image();
+        portrait.alt = '';
+        portrait.src = sprites[hero.id];
+        row.append(portrait);
+        const label = document.createElement('small');
+        label.textContent = hero.name + (slot === mySlotIdx ? ' · You' : slot === 0 ? ' · Host' : '');
+        info.append(label);
+      }
+      row.append(info);
+      slots.append(row);
     }
-    document.getElementById('mp-slots').innerHTML = lines.join('<br>');
+    const needsOpponent = !data.bots && data.mode !== 'coop' && data.players.length < 2;
+    el('btn-mp-start').disabled = needsOpponent;
+    const tip = host ? (needsOpponent ? 'Invite an opponent or enable bots.' : 'Share the link or code.') : 'Waiting for the host to start.';
+    setMpStatus(MODES[data.mode] + ' · ' + data.players.length + '/4 players · ' + tip);
   }
 
-  function destroyPeer() {
-    clientConns.forEach(c => { try { c.conn.close(); } catch (_) {} });
+  function send(conn, message) {
+    if (!conn?.open) return;
+    try { conn.send(message); } catch { conn.close(); }
+  }
+
+  function publishLobby() {
+    if (mpRole !== 'host' || !roomReady || gameState !== 'menu') return;
+    const players = [{ slot: 0, ...profile() }];
+    clientConns.forEach(({slot, name, heroIdx}) => players.push({slot, name, heroIdx}));
+    const lobby = { type: 'lobby', players, mode: gameMode, bots: mpFillBots };
+    drawLobby(lobby);
+    clientConns.forEach(c => send(c.conn, lobby));
+  }
+
+  function stopConnection(notify = false) {
+    attempt++;
+    clearTimeout(deadline);
+    clearTimeout(retryTimer);
+    roomReady = false;
+    // Invalidate callbacks before close emits synchronously.
+    const old = peerObj;
+    const guests = Array.from(clientConns.values());
+    const host = hostConn;
+    peerObj = hostConn = null;
     clientConns.clear();
-    if (hostConn) { try { hostConn.close(); } catch (_) {} hostConn = null; }
-    if (peerObj) { try { peerObj.destroy(); } catch (_) {} peerObj = null; }
-    mpRole = 'solo'; mySlotIdx = 0;
+    seats.clear();
+    if (notify && old) {
+      guests.forEach(c => send(c.conn,{type:'ended'}));
+      send(host,{type:'leave'});
+      // Give the final data channel message time to flush before tearing down ICE.
+      setTimeout(() => old.destroy(),500);
+    } else old?.destroy();
+    syncTimer = 0;
   }
 
-  function hostRoom(code) {
-    destroyPeer();
-    if (typeof Peer === 'undefined') { setMpStatus('PeerJS failed to load — check internet', true); return; }
-    mpRoom = (code || genRoomCode()).toUpperCase();
-    mpRole = 'host';
-    setMpStatus('Opening room ' + mpRoom + '…');
-    peerObj = new Peer(PEER_PREFIX + mpRoom);
-    peerObj.on('open', () => {
-      setMpStatus(`Hosting ${mpRoom} — Share code with friends!`);
-      renderMpSlots();
-    });
-    peerObj.on('connection', (conn) => {
-      if (clientConns.size >= 3) { conn.close(); return; }
-      const usedSlots = new Set(Array.from(clientConns.values()).map(c => c.slot));
-      const slot = [1, 2, 3].find(s => !usedSlots.has(s)) || 1;
-      const entry = { conn, slot, name: 'Player ' + (slot + 1), heroIdx: slot % HEROES.length, input: { mx: 0, down: false, jump: false, skills: [], finisher: false } };
-      clientConns.set(conn.peer, entry);
-      conn.on('data', (d) => {
-        if (!d) return;
-        if (d.type === 'hello') {
-          entry.name = String(d.name || 'Friend').slice(0, 12);
-          entry.heroIdx = Math.max(0, Math.min(HEROES.length - 1, d.heroIdx | 0));
-          conn.send({ type: 'welcome', slot: entry.slot, room: mpRoom });
-          renderMpSlots();
-        } else if (d.type === 'input') {
-          entry.input.mx = Math.max(-1, Math.min(1, Number(d.mx) || 0));
-          entry.input.down = !!d.down;
-          if (d.jump) entry.input.jump = true;
-          if (typeof d.skill === 'number' && d.skill >= 0 && d.skill <= 2 && entry.input.skills.length < 4) entry.input.skills.push(d.skill);
-          if (d.finisher) entry.input.finisher = true;
-        }
-      });
-      conn.on('close', () => { clientConns.delete(conn.peer); renderMpSlots(); setMpStatus(`Hosting ${mpRoom} · ${1 + clientConns.size}/4 connected`); });
-      setMpStatus(`Hosting ${mpRoom} · ${1 + clientConns.size}/4 connected`);
-      renderMpSlots();
-    });
-    peerObj.on('error', (err) => {
-      setMpStatus(err.type === 'unavailable-id' ? 'Code in use — reopening…' : ('Network error: ' + err.type), true);
-      if (err.type === 'unavailable-id') setTimeout(() => hostRoom(genRoomCode()), 400);
-    });
-    renderMpSlots();
+  function returnToMenu() {
+    gameState = 'menu';
+    clearControls();
+    el('status-modal').classList.remove('active');
+    el('hud').classList.remove('active');
+    el('menu-overlay').classList.remove('hidden');
+    el('btn-resume').hidden = false;
+    el('btn-roster').textContent = 'Switch Hero';
+    el('btn-pause').textContent = '⏸';
+    el('btn-pause').title = 'Pause / Roster';
+    renderRoster();
+    updateMenuPreview();
   }
 
-  function joinRoom(code) {
-    const clean = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-    if (!clean) return;
-    destroyPeer();
-    if (typeof Peer === 'undefined') { setMpStatus('PeerJS failed to load — check internet', true); return; }
-    mpRoom = clean;
-    mpRole = 'client';
-    setMpStatus('Joining ' + mpRoom + '…');
-    peerObj = new Peer();
-    peerObj.on('open', () => {
-      hostConn = peerObj.connect(PEER_PREFIX + mpRoom, { reliable: true });
-      hostConn.on('open', () => {
-        hostConn.send({ type: 'hello', name: customPlayerName, heroIdx: selectedHeroIdx });
-        setMpStatus('Connected to ' + mpRoom + '!');
-      });
-      hostConn.on('data', (d) => {
-        if (!d) return;
-        if (d.type === 'welcome') { mySlotIdx = d.slot || 1; renderMpSlots(); }
-        else if (d.type === 'start') {
-          gameMode = d.mode || gameMode;
-          document.getElementById('mp-modal').classList.remove('active');
-          clientLaunchFromHost(d);
-        } else if (d.type === 'state' && mpRole === 'client' && (gameState === 'playing' || d.phase !== 'playing')) {
-          applyHostState(d);
+  function leaveRoom(message = '') {
+    stopConnection(true);
+    mpRole = 'solo';
+    mpRoom = '';
+    mySlotIdx = 0;
+    returnToMenu();
+    const url = new URL(location.href);
+    if (url.searchParams.has('room') && location.protocol.startsWith('http')) {
+      url.searchParams.delete('room');
+      history.replaceState(null, '', url);
+    }
+    if (message) {
+      showRoom();
+      setMpStatus(message, true);
+    } else el('mp-modal').classList.remove('active');
+  }
+
+  function randomCode(length) {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    return Array.from(crypto.getRandomValues(new Uint8Array(length)), v => alphabet[v % alphabet.length]).join('');
+  }
+
+  function seatFor({slot,name,heroIdx,ticket}) {
+    return {slot,name,heroIdx,ticket};
+  }
+
+  function updateGuest(c, data) {
+    const tag = String(data.name || '').trim().slice(0,12);
+    c.name = !tag || tag === 'Player 1' ? 'Player ' + (c.slot+1) : tag;
+    c.heroIdx = HEROES[data.heroIdx] && Number.isInteger(data.heroIdx) ? data.heroIdx : 0;
+  }
+
+  function acceptGuest(conn, peer) {
+    let guest;
+    const timer = setTimeout(() => conn.close(), 10000);
+    function drop() {
+      clearTimeout(timer);
+      if (peer !== peerObj || !guest || clientConns.get(guest.slot) !== guest) return;
+      clientConns.delete(guest.slot);
+      if (gameState === 'menu') seats.delete(guest.slot);
+      else {
+        const actor = actors.find(a => a.slot === guest.slot);
+        if (actor) actor.bot = true;
+        spawnPopup(guest.name + ' disconnected', cam.x, cam.y, '#f59e0b');
+      }
+      publishLobby();
+    }
+    function reject(message) {
+      send(conn, { type: 'rejected', message });
+      setTimeout(() => conn.close(), 500);
+    }
+    conn.on('close', drop);
+    conn.on('error', () => { drop(); conn.close(); });
+    conn.on('data', d => {
+      if (peer !== peerObj || !d) return;
+      if (!guest) {
+        if (d.type !== 'hello') return;
+        clearTimeout(timer);
+        if (d.version !== PROTOCOL) return reject('Game versions differ. Refresh both devices.');
+        const returning = [...seats.values()].find(s => s.ticket === d.ticket);
+        if (!returning && gameState !== 'menu') return reject('Match in progress. Ask the host to return to the lobby.');
+        const slot = returning?.slot ?? [1,2,3].find(i => !clientConns.has(i));
+        if (!slot) return reject('Room full. All four fighters are connected.');
+        const previous = clientConns.get(slot);
+        guest = { conn, slot, ticket: returning?.ticket || randomCode(24), input: newInput() };
+        if (gameState === 'menu') updateGuest(guest, d);
+        else {
+          guest.name = returning.name;
+          guest.heroIdx = returning.heroIdx;
+          actors.find(a => a.slot === slot).bot = false;
+        }
+        clientConns.set(slot, guest);
+        seats.set(slot,seatFor(guest));
+        if (previous) {
+          send(previous.conn,{type:'rejected',message:'This seat was reopened in another tab.'});
+          setTimeout(() => previous.conn.close(),500);
+        }
+        guest.lastSeen = performance.now();
+        send(conn, {type:'welcome', slot, ticket:guest.ticket});
+        if (gameState === 'menu') publishLobby();
+        else { send(conn, startPacket()); broadcastStateToClients(true); }
+        return;
+      }
+      if (clientConns.get(guest.slot) !== guest) return;
+      guest.lastSeen = performance.now();
+      if (d.type === 'leave') { drop(); conn.close(); return; }
+      if (d.type === 'profile' && gameState === 'menu') {
+        updateGuest(guest,d);
+        publishLobby();
+      } else if (d.type === 'input' && gameState === 'playing' && d.matchId === matchId) {
+        const input = guest.input;
+        if (!Number.isSafeInteger(d.seq) || d.seq <= input.seq) return;
+        input.seq = d.seq;
+        input.mx = Math.max(-1, Math.min(1, Number(d.mx) || 0));
+        input.down = !!d.down;
+        if (d.jump) input.jump = true;
+        if (Number.isInteger(d.skill) && d.skill >= 0 && d.skill <= 2 && input.skills.length < 4) input.skills.push(d.skill);
+        if (d.finisher) input.finisher = true;
+        guest.lastInput = guest.lastSeen;
+      }
+    });
+  }
+
+  function guestPacket(d) {
+    if (!d) return;
+    lastHostMessage = performance.now();
+    if (d.type === 'rejected') return leaveRoom(d.message);
+    if (d.type === 'ended') return leaveRoom('The host ended this room.');
+    if (d.type === 'welcome') {
+      clearTimeout(deadline);
+      mySlotIdx = d.slot;
+      try { sessionStorage.setItem('seat-' + mpRoom,d.ticket); } catch {}
+      seatTicket = d.ticket;
+      roomReady = true;
+      if (location.protocol.startsWith('http')) {
+        const url = new URL(location.href);
+        url.searchParams.set('room',mpRoom);
+        history.replaceState(null,'',url);
+      }
+      showRoom();
+    }
+    if (!roomReady) return;
+    if (d.type === 'lobby') {
+      if (gameState !== 'menu') {
+        returnToMenu();
+        showRoom();
+      }
+      drawLobby(d);
+    }
+    if (d.type === 'start') {
+      el('mp-modal').classList.remove('active');
+      clientLaunchFromHost(d);
+    }
+    if (d.type === 'state' && d.matchId === matchId && gameState !== 'menu') applyHostState(d);
+  }
+
+  let seatTicket = '';
+  function joinRoom(value) {
+    let code = value.trim();
+    try { code = new URL(code).searchParams.get('room') || ''; } catch {}
+    code = code.toUpperCase().replace(/[\s-]/g,'');
+    if (!/^[A-Z0-9]{4}$/.test(code)) return setMpStatus('Enter the four-character code or paste a room link.',true);
+    el('mp-join-input').value = code;
+    seatTicket = '';
+    try { seatTicket = sessionStorage.getItem('seat-' + code) || ''; } catch {}
+    openRoom('client',code);
+  }
+
+  function createPeer(id) {
+    // Try TCP on the same PeerJS relays as well, for networks that restrict UDP.
+    const defaults = window.peerjs?.util?.defaultConfig;
+    if (!defaults?.iceServers) return id ? new Peer(id) : new Peer();
+    const iceServers = defaults.iceServers.map(server => {
+      const urls = [server.urls].flat();
+      const tcp = urls.filter(url => url.startsWith('turn:') && !url.includes('?'))
+        .map(url => url + '?transport=tcp');
+      return tcp.length ? {...server, urls:[...urls,...tcp]} : server;
+    });
+    const options = {config:{...defaults,iceServers}};
+    return id ? new Peer(id,options) : new Peer(options);
+  }
+
+  async function openRoom(role, code, tries = 0) {
+    stopConnection();
+    mpRole = role;
+    mpRoom = code;
+    const host = role === 'host';
+    const current = attempt;
+    showRoom();
+    setMpStatus((tries ? 'Reconnecting to ' : host ? 'Creating ' : 'Joining ') + code + '…');
+    function fail(message, retry = false) {
+      if (attempt !== current) return;
+      if (retry && !host && (roomReady || tries < 2)) {
+        const next = roomReady ? 1 : tries + 1;
+        stopConnection();
+        showRoom();
+        setMpStatus('Connection lost. Rejoining ' + code + '…');
+        retryTimer = setTimeout(() => openRoom(role,code,next), next * 800);
+      } else leaveRoom(message);
+    }
+    try {
+      await loadPeer();
+      if (attempt !== current) return;
+      const peer = peerObj = createPeer(host ? PEER_PREFIX + code : null);
+      deadline = setTimeout(() => {
+        const tip = hostConn ? 'Could not connect to the host. Try another network or switch between Wi-Fi and mobile data.' :
+          'Connection timed out. Check your internet connection and try again.';
+        fail(tip, !!seatTicket && !host);
+      }, 12000);
+      peer.on('open', () => {
+        if (peer !== peerObj) return;
+        if (host) {
+          clearTimeout(deadline);
+          roomReady = true;
+          if (gameState === 'menu') { showRoom(); publishLobby(); }
+        } else {
+          const conn = hostConn = peer.connect(PEER_PREFIX + code, { reliable: true });
+          if (!conn) return fail('Could not reach the room. Try again.');
+          conn.on('open', () => {
+            if (peer === peerObj) send(conn, {type:'hello', version:PROTOCOL, ticket:seatTicket, ...profile()});
+          });
+          conn.on('data', d => { if (peer === peerObj) guestPacket(d); });
+          conn.on('close', () => fail('Lost contact with the host. Try joining again.',true));
+          conn.on('error', () => fail('Could not connect. Check the code and try again.',true));
         }
       });
-      hostConn.on('close', () => { setMpStatus('Disconnected from host', true); mpRole = 'solo'; });
-      hostConn.on('error', () => setMpStatus('Could not reach room ' + mpRoom, true));
-    });
-    peerObj.on('error', () => setMpStatus('Could not find room ' + mpRoom, true));
-    renderMpSlots();
+      peer.on('connection', conn => {
+        if (host && peer === peerObj) acceptGuest(conn,peer);
+        else conn.close();
+      });
+      peer.on('disconnected', () => {
+        if (peer !== peerObj || !host || !roomReady) return;
+        if (gameState === 'menu') setMpStatus('Restoring room connection…');
+        retryTimer = setTimeout(() => {
+          if (peer === peerObj && !peer.destroyed && peer.disconnected) peer.reconnect();
+        }, 1500);
+      });
+      peer.on('error', err => {
+        if (peer !== peerObj) return;
+        if (host && err.type === 'unavailable-id' && !roomReady && tries < 3) return openRoom(role,randomCode(4),tries+1);
+        if (err.type === 'peer-unavailable' && !host) return fail('Room not found. Check the code and ask the host to keep the room open.', !!seatTicket);
+        // A signaling outage need not interrupt an established WebRTC match.
+        if (roomReady && !peer.destroyed) return;
+        fail('Could not reach multiplayer. Check your connection and try again.', !host && !!seatTicket);
+      });
+    } catch (error) {
+      fail(window.Peer ? 'Could not start multiplayer. Try a browser with WebRTC.' : error.message);
+    }
+  }
+
+  // Heartbeats keep lobby, paused matches and results screens observable too.
+  setInterval(() => {
+    if (!roomReady) return;
+    const now = performance.now();
+    if (mpRole === 'host') {
+      clientConns.forEach(c => {
+        if (now - c.lastSeen > 12000) c.conn.close();
+        else send(c.conn, {type:'ping'});
+      });
+    } else if (mpRole === 'client') {
+      if (now - lastHostMessage > 10000) hostConn.close();
+      else send(hostConn, {type:'ping'});
+    }
+  }, 2000);
+
+  const NET_STEP = 1 / 30;
+  let frames = [], renderTime = 0, pendingInputs = [], inputSeq = 0;
+  let entityId = 0;
+
+  function readControls() {
+    if (localMenu) return {mx:0, down:false};
+    let mx = joyInput.x;
+    if (keys.KeyA || keys.ArrowLeft) mx--;
+    if (keys.KeyD || keys.ArrowRight) mx++;
+    return { mx: Math.max(-1,Math.min(1,mx)), down: !!(keys.KeyS || keys.ArrowDown || joyInput.y > .58) };
+  }
+
+  function dropThrough(a, down) {
+    if (!down) return;
+    if (a.grounded && a.y < FLOOR_Y - 10) {
+      a.dropTimer = .28;
+      a.grounded = false;
+      a.vy = Math.max(a.vy,210);
+    } else if (!a.grounded && a.vy > 0) a.vy = Math.max(a.vy,760);
+  }
+
+  function sendClientInput(extra) {
+    if (mpRole !== 'client' || !roomReady || !hostConn?.open || gameState !== 'playing') return;
+    if (!extra && hostConn.dataChannel?.bufferedAmount > 4096) return;
+    const input = { type:'input', matchId, seq:++inputSeq, ...readControls(), ...extra };
+    pendingInputs.push({...input, time:performance.now()});
+    if (pendingInputs.length > 48) pendingInputs.shift();
+    send(hostConn,input);
+    const me = actors.find(a => a.isPlayer);
+    if (!me?.alive) return;
+    if (input.jump && me.jumpsLeft) {
+      jumpMotion(me);
+      sfx.jump();
+    }
+    if (input.skill != null && me.cds[input.skill] <= 0) me.swingAnim = .28;
+  }
+
+  // Reuse host collision and acceleration rules for immediate local controls.
+  // Combat and health always come from the host.
+  function predict(a, input, dt) {
+    if (!a.alive) return;
+    a.dropTimer = Math.max(0, a.dropTimer - dt);
+    dropThrough(a,input.down);
+    moveFighter(a,input.mx,dt);
+  }
+
+  function reconcile(me, state, ack, snap) {
+    const oldX = me.x + (me.offsetX || 0), oldY = me.y + (me.offsetY || 0);
+    me.x = state.x;
+    me.y = state.y;
+    me.vy = state.vy;
+    me.jumpsLeft = state.jumps;
+    me.dropTimer = state.drop;
+    me.speedBoost = state.boost;
+    me.turboTimer = state.turbo;
+    // Replay only recent controls after the host's last processed input.
+    const now = performance.now();
+    pendingInputs = pendingInputs.filter(i => i.seq >= ack && now - i.time < 220);
+    if (me.alive && gameState === 'playing') {
+      pendingInputs.forEach((input,i) => {
+        if (input.seq > ack && input.jump && me.jumpsLeft) jumpMotion(me);
+        const end = pendingInputs[i+1]?.time ?? now;
+        for (let t = input.time; t < end; t += 1000/60) {
+          predict(me,input,Math.min(1/60,(end-t)/1000));
+        }
+      });
+    }
+    // Only the rendered pose eases out small corrections, never the collision model.
+    const smooth = !snap && Math.hypot(me.x-oldX,me.y-oldY) < 95;
+    me.offsetX = smooth ? oldX-me.x : 0;
+    me.offsetY = smooth ? oldY-me.y : 0;
+  }
+
+  // Keep two network ticks in reserve to absorb uneven arrival times.
+  function interpolateWorld(dt) {
+    if (!frames.length) return;
+    const newest = frames[frames.length-1].time;
+    const delay = newest - renderTime;
+    if (delay > 250) renderTime = newest - 65;
+    else renderTime = Math.min(newest,renderTime + dt*1000*Math.max(.88, Math.min(1.12,1+(delay-65)/400)));
+    while (frames.length > 1 && frames[1].time <= renderTime) frames.shift();
+    const [from, to = from] = frames;
+    const fraction = Math.max(0,Math.min(1,(renderTime-from.time)/(to.time-from.time || 1)));
+    function blend(target, a, b) {
+      if (!a || !b) return;
+      const t = a.alive !== b.alive || Math.hypot(a.x-b.x,a.y-b.y)>160 ? 1 : fraction;
+      target.x = a.x + (b.x-a.x)*t;
+      target.y = a.y + (b.y-a.y)*t;
+    }
+    actors.forEach((a,i) => { if (!a.isPlayer) blend(a,from.actors[i],to.actors[i]); });
+    function movingObjects(previous, next) {
+      return previous.map(item => {
+        const copy = {...item};
+        blend(copy,item,next.find(other => other.id === item.id));
+        return copy;
+      });
+    }
+    enemies = movingObjects(from.enemies,to.enemies);
+    projectiles = movingObjects(from.projectiles,to.projectiles);
+  }
+
+  function startPacket() {
+    const roster = actors.map(a => ({
+      slot:a.slot, heroIdx:HEROES.indexOf(a.cfg), name:a.displayName,
+      x:a.x, y:a.y, team:a.team, bot:a.bot
+    }));
+    return { type:'start', matchId, mode:gameMode, wave, roster };
   }
 
   function clientLaunchFromHost(d) {
+    resetMatchControls();
+    matchId = d.matchId;
+    gameMode = d.mode;
+    document.querySelectorAll('.mode-btn[data-mode]').forEach(b => b.classList.toggle('selected', b.dataset.mode === gameMode));
     clearEntities();
-    score = 0; wave = d.wave || 1; koScores = { green: 0, rival: 0 };
-    (d.roster || []).forEach((r, idx) => {
-      const h = HEROES[r.heroIdx] || HEROES[0];
-      const slot = typeof r.slot === 'number' ? r.slot : idx;
-      const act = createActor(h, slot === mySlotIdx, r.x, r.y, r.team);
-      act.slot = slot;
-      act.displayName = r.name;
-      actors.push(act);
-    });
-    const me = actors.find(a => a.isPlayer) || actors[0];
-    if (me) { cam.x = me.x; cam.y = me.y - 120; }
-    updateSkillButtonsUI(); renderPartyHUD();
+    score = 0; wave = d.wave; koScores = { green: 0, rival: 0 };
+    for (const r of d.roster) {
+      const a = createActor(HEROES[r.heroIdx], r.slot === mySlotIdx, r.x, r.y, r.team);
+      actors.push(Object.assign(a, {slot:r.slot, displayName:r.name, bot:r.bot}));
+    }
+    const me = actors.find(a => a.isPlayer);
+    cam.x = me.x; cam.y = me.y - 120;
+    updateSkillButtonsUI();
+    renderPartyHUD();
     gameState = 'playing';
-    document.getElementById('menu-overlay').classList.add('hidden');
-    document.getElementById('status-modal').classList.remove('active');
-    document.getElementById('hud').classList.add('active');
+    el('menu-overlay').classList.add('hidden');
+    el('status-modal').classList.remove('active');
+    el('hud').classList.add('active');
     lastTime = performance.now();
   }
 
-  function broadcastStateToClients() {
-    if (mpRole !== 'host' || clientConns.size === 0) return;
+  function broadcastStateToClients(force = false) {
+    if (mpRole !== 'host' || !clientConns.size) return;
     const payload = {
-      type: 'state', phase: gameState, wave, score, koScores,
-      actors: actors.map(a => ({ slot: a.slot, x: Math.round(a.x), y: Math.round(a.y), vx: Math.round(a.vx), facing: a.facing, hp: Math.round(a.hp), shield: Math.round(a.shield), fin: Math.round(a.finisher || 0), alive: a.alive, kos: a.kos, grounded: a.grounded, drive: a.driveTimer, sw: +(a.swingAnim || 0).toFixed(2), cds: a.cds.map(c => +c.toFixed(2)) })),
-      enemies: enemies.map(e => ({ x: Math.round(e.x), y: Math.round(e.y), facing: e.facing, hp: Math.round(e.hp), maxHp: e.maxHp, vx: e.vx, enemyType: e.enemyType, color: e.color })),
+      type: 'state', matchId, time:performance.now(), phase: gameState, wave, score, koScores,
+      actors: actors.map(a => ({
+        slot:a.slot, x:a.x, y:a.y, vx:a.vx, vy:a.vy, facing:a.facing,
+        hp:Math.round(a.hp), shield:Math.round(a.shield), fin:Math.round(a.finisher || 0),
+        alive:a.alive, kos:a.kos, grounded:a.grounded, jumps:a.jumpsLeft, drop:a.dropTimer,
+        boost:a.speedBoost, turbo:a.turboTimer || 0, drive:a.driveTimer, sw:a.swingAnim, cds:a.cds, bot:a.bot
+      })),
+      enemies: enemies.map(e => ({
+        id:e.id, x:Math.round(e.x), y:Math.round(e.y), facing:e.facing, hp:Math.round(e.hp),
+        maxHp:e.maxHp, vx:Math.round(e.vx), walkPhase:e.walkPhase, enemyType:e.enemyType, color:e.color
+      })),
       powerups: powerups.map(p => ({ x: Math.round(p.x), y: Math.round(p.y), color: p.color, glyph: p.glyph, bob: p.bob })),
-      fxRings, slashArcs,
-      projectiles: projectiles.map(pr => ({ x: Math.round(pr.x), y: Math.round(pr.y), r: pr.r, color: pr.color, vx: pr.vx, kind: pr.kind })),
-      hooks: hooks.map(h => ({ key: h.src.cfg.skills.find(sk => sk.iconKey.endsWith("_hook"))?.iconKey, sx: Math.round(h.src.x), sy: Math.round(h.src.y - 44), x: Math.round(h.x), y: Math.round(h.y), color: h.color, age: h.age, life: h.life })),
+      fxRings, slashArcs, popups,
+      projectiles: projectiles.map(pr => ({ id:pr.id, x:Math.round(pr.x), y:Math.round(pr.y), r:pr.r, color:pr.color, vx:pr.vx, kind:pr.kind })),
+      hooks: hooks.map(h => ({ key:h.src.cfg.skills.find(sk => sk.iconKey.endsWith('_hook'))?.iconKey,
+        src:{x:h.src.x, y:h.src.y}, x:h.x, y:h.y, color:h.color })),
       puddles: puddles.map(pd => ({ x: Math.round(pd.x), y: Math.round(pd.y), r: pd.r })),
       turrets: turrets.map(t => ({ x: Math.round(t.x), y: Math.round(t.y) }))
     };
     if (gameState !== 'playing') {
-      payload.endTitle = document.getElementById('status-title').textContent;
-      payload.endMsg = document.getElementById('status-msg').textContent;
+      payload.endTitle = el('status-title').textContent;
+      payload.endMsg = el('status-msg').textContent;
     }
-    clientConns.forEach(c => { try { if (c.conn.open) c.conn.send(payload); } catch (_) {} });
+    clientConns.forEach(c => {
+      // Discard superseded movement updates before they queue up on slow links.
+      if (!force && (c.conn.bufferSize || c.conn.dataChannel?.bufferedAmount > 16384)) return;
+      send(c.conn, {...payload, ack:c.ack || 0});
+    });
   }
 
   function applyHostState(s) {
-    wave = s.wave; score = s.score; if (s.koScores) koScores = s.koScores;
-    (s.actors || []).forEach((sa, i) => {
-      const a = (typeof sa.slot === 'number' ? actors.find(x => x.slot === sa.slot) : null) || actors[i];
-      if (!a) return;
-      a.x += (sa.x - a.x) * 0.6; a.y += (sa.y - a.y) * 0.6; a.vx = sa.vx;
-      a.facing = sa.facing; a.hp = sa.hp; a.shield = sa.shield; a.finisher = sa.fin;
-      a.alive = sa.alive; a.kos = sa.kos; a.swingAnim = sa.sw; a.grounded = sa.grounded; a.driveTimer = sa.drive;
-      if (Array.isArray(sa.cds)) a.cds = sa.cds.slice(0, 3);
-    });
-    enemies = (s.enemies || []).map(e => ({ ...e, vy: 0, walkPhase: performance.now() * 0.008 }));
-    powerups = s.powerups || [];
-    fxRings = s.fxRings || []; slashArcs = s.slashArcs || [];
-    projectiles = s.projectiles || [];
-    if (Array.isArray(s.hooks)) hooks = s.hooks.map(h => ({ key: h.key, src: { x: h.sx, y: h.sy + 44 }, x: h.x, y: h.y, color: h.color, age: h.age, life: h.life }));
-    if (Array.isArray(s.puddles)) puddles = s.puddles;
-    if (Array.isArray(s.turrets)) turrets = s.turrets;
-    if (s.phase && s.phase !== 'playing' && gameState === 'playing') {
+    wave = s.wave; score = s.score; koScores = s.koScores;
+    const phaseChanged = gameState !== s.phase;
+    if (phaseChanged) {
       gameState = s.phase;
-      document.getElementById('status-title').textContent = s.endTitle || 'Match Over';
-      document.getElementById('status-msg').textContent = s.endMsg || '';
-      document.getElementById('btn-resume').textContent = 'Play Again';
-      document.getElementById('status-modal').classList.add('active');
+      localMenu = false;
+      clearControls();
+      frames = [];
+      pendingInputs = [];
+      el('status-modal').classList.toggle('active', gameState !== 'playing');
+      el('btn-resume').hidden = gameState !== 'playing';
+      el('btn-resume').textContent = 'Back to match';
+      if (gameState !== 'playing') {
+        el('status-title').textContent = gameState === 'paused' ? 'Host paused the match' : s.endTitle;
+        let result = s.endMsg;
+        if (gameMode === 'solo') {
+          const me = s.actors.find(a => a.slot === mySlotIdx);
+          result = me.kos >= SOLO_KO_GOAL ? 'You won!' : 'Your KOs: ' + me.kos;
+        }
+        el('status-msg').textContent = gameState === 'paused' ? 'Waiting for the host to resume.' :
+          result + ' Waiting for the host to start a rematch.';
+      }
+    }
+    if (!frames.length) renderTime = s.time - 65;
+    s.actors.forEach((sa,i) => {
+      const a = actors[i];
+      const snap = !frames.length || a.alive !== sa.alive;
+      a.vx = sa.vx; a.facing = sa.facing; a.hp = sa.hp; a.shield = sa.shield; a.finisher = sa.fin;
+      a.alive = sa.alive; a.kos = sa.kos; a.swingAnim = sa.sw; a.grounded = sa.grounded;
+      a.driveTimer = sa.drive; a.cds = sa.cds; a.bot = sa.bot;
+      if (a.isPlayer) reconcile(a,sa,s.ack,snap);
+      else if (snap) { a.x = sa.x; a.y = sa.y; }
+    });
+    frames.push(s);
+    if (frames.length > 10) frames.shift();
+    powerups = s.powerups;
+    fxRings = s.fxRings; slashArcs = s.slashArcs; popups = s.popups;
+    hooks = s.hooks; puddles = s.puddles; turrets = s.turrets;
+    if (phaseChanged) { interpolateWorld(0); renderPartyHUD(); }
+  }
+
+  function inviteURL() {
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('room',mpRoom);
+    return url.href;
+  }
+
+  async function copyInvite(button, text) {
+    const title = button.textContent;
+    const current = attempt;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (current !== attempt || button.textContent === 'Copied!') return;
+      button.textContent = 'Copied!';
+      setTimeout(() => { if (button.textContent === 'Copied!') button.textContent = title; }, 1200);
+    } catch {
+      if (current !== attempt) return;
+      const field = el('mp-manual-copy');
+      field.hidden = false;
+      field.value = text;
+      field.focus();
+      field.select();
+      setMpStatus('Copy the selected invitation and send it to your friends.');
     }
   }
 
-  function sendClientInput(extra) {
-    if (mpRole !== 'client' || !hostConn || !hostConn.open) return;
-    let mx = joyInput.x;
-    if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
-    if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
-    mx = Math.max(-1, Math.min(1, mx));
-    const down = !!(keys['KeyS'] || keys['ArrowDown'] || joyInput.y > 0.58);
-    try { hostConn.send({ type: 'input', mx, down, ...(extra || {}) }); } catch (_) {}
+  HEROES.forEach((hero,i) => el('mp-hero').add(new Option(hero.name,i)));
+  function changeProfile() {
+    customPlayerName = el('mp-name').value.trim() || 'Player 1';
+    selectedHeroIdx = Number(el('mp-hero').value);
+    try { localStorage.setItem('ss_brawl_name',customPlayerName); } catch {}
+    if (mpRole === 'host') publishLobby();
+    if (mpRole === 'client') send(hostConn,{ type:'profile', ...profile() });
   }
-
-  document.getElementById('btn-mp-open').addEventListener('click', () => {
-    document.getElementById('mp-modal').classList.add('active');
-    if (mpRole === 'solo') hostRoom();
-    else renderMpSlots();
-  });
-  document.getElementById('mp-fill-bots').addEventListener('change', (e) => { mpFillBots = !!e.target.checked; renderMpSlots(); });
-  document.getElementById('btn-mp-close').addEventListener('click', () => document.getElementById('mp-modal').classList.remove('active'));
-  document.getElementById('btn-mp-copy').addEventListener('click', () => {
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(mpRoom).catch(() => {});
-    document.getElementById('btn-mp-copy').textContent = 'Copied!';
-    setTimeout(() => { document.getElementById('btn-mp-copy').textContent = 'Copy Code'; }, 1200);
-  });
-  document.getElementById('btn-mp-link').addEventListener('click', () => {
-    const url = location.origin + location.pathname + '?room=' + mpRoom;
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(() => {});
-    document.getElementById('btn-mp-link').textContent = 'Copied!';
-    setTimeout(() => { document.getElementById('btn-mp-link').textContent = 'Copy Link'; }, 1200);
-  });
-  document.getElementById('btn-mp-join').addEventListener('click', () => {
-    const v = document.getElementById('mp-join-input').value.trim();
-    if (v) joinRoom(v);
-  });
-  document.getElementById('btn-mp-start').addEventListener('click', () => {
-    if (mpRole === 'client') { setMpStatus('Only the Host can start the match!'); return; }
-    document.getElementById('mp-modal').classList.remove('active');
+  el('mp-name').addEventListener('input',changeProfile);
+  el('mp-hero').addEventListener('change',changeProfile);
+  el('btn-mp-open').onclick = () => {
+    showRoom();
+    setMpStatus('Host up to three friends or join their room.');
+  };
+  el('btn-mp-host').onclick = () => { sfx.unlock(); openRoom('host', randomCode(4)); };
+  el('mp-join-form').onsubmit = e => {
+    e.preventDefault();
+    sfx.unlock();
+    joinRoom(el('mp-join-input').value);
+  };
+  el('mp-fill-bots').onchange = e => { mpFillBots = e.target.checked; publishLobby(); };
+  el('btn-mp-close').onclick = () => leaveRoom();
+  el('mp-code-display').onclick = e => copyInvite(e.currentTarget,mpRoom);
+  el('btn-mp-link').onclick = e => copyInvite(e.currentTarget,inviteURL());
+  el('btn-mp-share').onclick = async () => {
+    try { await navigator.share({title:'SpecRush', text:'Join my SpecRush room ' + mpRoom, url:inviteURL()}); }
+    catch (err) { if (err.name !== 'AbortError') copyInvite(el('btn-mp-link'),inviteURL()); }
+  };
+  el('btn-mp-start').onclick = () => {
+    if (mpRole !== 'host' || !roomReady || gameState !== 'menu') return;
+    el('mp-modal').classList.remove('active');
     startGame();
-    if (mpRole === 'host' && clientConns.size > 0) {
-      const roster = actors.map(a => ({ slot: a.slot, heroIdx: HEROES.indexOf(a.cfg), name: a.displayName || (a.isPlayer ? customPlayerName : a.cfg.name), x: Math.round(a.x), y: Math.round(a.y), team: a.team }));
-      clientConns.forEach(c => { try { if (c.conn.open) c.conn.send({ type: 'start', mode: gameMode, wave, roster }); } catch (_) {} });
-    }
-  });
+  };
 
-  window.addEventListener('load', () => {
-    renderRoster(); updateMenuPreview();
-    const urlRoom = new URLSearchParams(location.search).get('room');
-    if (urlRoom) { document.getElementById('mp-modal').classList.add('active'); joinRoom(urlRoom); }
-    if (loopId) cancelAnimationFrame(loopId);
-    lastTime = performance.now(); loopId = requestAnimationFrame(animate);
-  });
+  renderRoster();
+  updateMenuPreview();
+  const urlRoom = new URLSearchParams(location.search).get('room');
+  if (urlRoom) { showRoom(); joinRoom(urlRoom); }
+  lastTime = performance.now();
+  loopId = requestAnimationFrame(animate);
 })();
 </script>
 </body>
