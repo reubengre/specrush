@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Specsavers Toybox Brawl</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -287,10 +288,12 @@
 <div id="mp-modal">
   <div class="status-card">
     <h2>Mobile Room Lobby</h2>
-    <p>Share your room code with friends (syncs live across tabs/browsers right now; connecting separate phones over the internet requires a hosted WebSocket/PeerJS relay server when you deploy).</p>
-    <div style="display:flex;gap:8px;justify-content:center;align-items:center;margin-bottom:10px;">
-      <div id="mp-code-display" style="font-family:Fredoka,sans-serif;font-size:22px;font-weight:700;letter-spacing:3px;background:#ecfdf5;border:2px solid #007D4B;color:#005533;padding:6px 14px;border-radius:10px;">SPEC</div>
-      <button class="sec-btn" id="btn-mp-copy" style="padding:8px 12px;font-size:13px;">Copy</button>
+    <p style="margin-bottom:8px;">Play live across phones over WebRTC (PeerJS). One player hosts and shares the code; up to 3 friends join!</p>
+    <div id="mp-status" style="font-size:11.5px;font-weight:700;color:#007D4B;margin-bottom:8px;">Ready to host or join</div>
+    <div style="display:flex;gap:8px;justify-content:center;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
+      <div id="mp-code-display" style="font-family:Fredoka,sans-serif;font-size:22px;font-weight:700;letter-spacing:3px;background:#ecfdf5;border:2px solid #007D4B;color:#005533;padding:6px 14px;border-radius:10px;">----</div>
+      <button class="sec-btn" id="btn-mp-copy" style="padding:8px 12px;font-size:13px;">Copy Code</button>
+      <button class="sec-btn" id="btn-mp-link" style="padding:8px 12px;font-size:13px;">Copy Link</button>
     </div>
     <div style="display:flex;gap:6px;margin-bottom:12px;">
       <input id="mp-join-input" maxlength="6" placeholder="Enter code" style="flex:1;padding:8px 10px;border:2px solid #c5dbd0;border-radius:10px;font-weight:700;text-transform:uppercase;">
@@ -691,7 +694,7 @@
     score = 0; wave = 1; koScores = { green: 0, rival: 0 };
 
     const team = pickTeam();
-    const totalSlots = mpFillBots ? 4 : Math.max(1, 1 + mpPeers.size);
+    const totalSlots = mpFillBots ? 4 : Math.max(1, 1 + clientConns.size);
     if (gameMode === 'coop') {
       team.slice(0, totalSlots).forEach((h, i) => actors.push(createActor(h, i === 0, 960 + i * 210, FLOOR_Y, 0)));
       spawnWave(1);
@@ -899,6 +902,21 @@
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
     if (gameState !== 'playing') return;
+    if (mpRole === 'client') {
+      syncTimer += dt;
+      if (syncTimer >= 0.045) { syncTimer = 0; sendClientInput(); }
+      const me = actors[mySlotIdx] || actors[0];
+      if (me && me.alive) {
+        cam.x += (me.x + me.facing * 50 - cam.x) * Math.min(1, dt * 6.5);
+        cam.y += (me.y - 110 - cam.y) * Math.min(1, dt * 5.2);
+      }
+      renderPartyHUD();
+      return;
+    }
+    if (mpRole === 'host' && clientConns.size > 0) {
+      syncTimer += dt;
+      if (syncTimer >= 0.05) { syncTimer = 0; broadcastStateToClients(); }
+    }
     const p = actors[0]; if (!p) return;
     if (e.code === 'Space') { e.preventDefault(); performJump(p); }
     if (e.code === 'KeyJ' || e.code === 'Digit1') castSkill(p, 0);
@@ -930,11 +948,11 @@
     const end = () => { el.classList.remove('pressed'); if (onUp) onUp(); };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('pointerleave', end);
   }
-  bindBtn('btn-jump', () => { if (gameState === 'playing' && actors[0]) performJump(actors[0]); });
-  bindBtn('btn-s1', () => { autoAttackHeld = true; if (gameState === 'playing' && actors[0]) castSkill(actors[0], 0); }, () => { autoAttackHeld = false; });
-  bindBtn('btn-s2', () => { if (gameState === 'playing' && actors[0]) castSkill(actors[0], 1); });
-  bindBtn('btn-s3', () => { if (gameState === 'playing' && actors[0]) castSkill(actors[0], 2); });
-  bindBtn('btn-fin', () => { if (gameState === 'playing' && actors[0]) castFinisher(actors[0]); });
+  bindBtn('btn-jump', () => { if (gameState !== 'playing') return; if (mpRole === 'client') sendClientInput({ jump: true }); else if (actors[0]) performJump(actors[0]); });
+  bindBtn('btn-s1', () => { autoAttackHeld = true; if (gameState !== 'playing') return; if (mpRole === 'client') sendClientInput({ skill: 0 }); else if (actors[0]) castSkill(actors[0], 0); }, () => { autoAttackHeld = false; });
+  bindBtn('btn-s2', () => { if (gameState !== 'playing') return; if (mpRole === 'client') sendClientInput({ skill: 1 }); else if (actors[0]) castSkill(actors[0], 1); });
+  bindBtn('btn-s3', () => { if (gameState !== 'playing') return; if (mpRole === 'client') sendClientInput({ skill: 2 }); else if (actors[0]) castSkill(actors[0], 2); });
+  bindBtn('btn-fin', () => { if (gameState !== 'playing') return; if (mpRole === 'client') sendClientInput({ finisher: true }); else if (actors[0]) castFinisher(actors[0]); });
 
   document.getElementById('btn-play').addEventListener('click', startGame);
   function toggleFullscreen() {
@@ -1170,7 +1188,14 @@
 
       let mx = 0;
       if (true) {
-        if (a.isPlayer) {
+        const remoteEntry = mpRole === 'host' ? Array.from(clientConns.values()).find(c => actors[c.slot] === a) : null;
+      if (remoteEntry) {
+          mx = remoteEntry.input.mx;
+          if (remoteEntry.input.down && a.grounded && a.y < FLOOR_Y - 10) { a.dropTimer = 0.28; a.grounded = false; a.vy = Math.max(a.vy, 210); }
+          if (remoteEntry.input.jump) { remoteEntry.input.jump = false; performJump(a); }
+          if (remoteEntry.input.skill >= 0) { castSkill(a, remoteEntry.input.skill); remoteEntry.input.skill = -1; }
+          if (remoteEntry.input.finisher) { remoteEntry.input.finisher = false; castFinisher(a); }
+      } else if (a.isPlayer) {
           mx = joyInput.x;
           if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
           if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
@@ -1491,39 +1516,215 @@
     step(dt); render();
   }
 
-  // --- MULTIPLAYER ROOM LOBBY (BroadcastChannel multi-tab sync) ---
-  let mpRoom = 'SS' + Math.floor(10 + Math.random() * 89), mpPeers = new Map(), mpChannel = null, mpFillBots = true;
+  // --- REAL CROSS-PHONE MULTIPLAYER (PeerJS WebRTC Host/Client) ---
+  const PEER_PREFIX = 'specrush-brawl-';
+  let mpRoom = '';
+  let mpRole = 'solo'; // 'solo' | 'host' | 'client'
+  let peerObj = null;
+  let hostConn = null;
+  let clientConns = new Map(); // peerId -> { conn, slot, name, heroIdx, input }
+  let mpFillBots = true;
+  let mySlotIdx = 0;
+  let syncTimer = 0;
+
+  function genRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = '';
+    for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+  function setMpStatus(msg, isErr = false) {
+    const el = document.getElementById('mp-status');
+    if (el) { el.textContent = msg; el.style.color = isErr ? '#dc2626' : '#007D4B'; }
+  }
   function renderMpSlots() {
-    document.getElementById('mp-code-display').textContent = mpRoom;
-    const lines = [`<b>P1 (Host):</b> ${HEROES[selectedHeroIdx].name} (${customPlayerName}) — Ready`];
-    let slot = 2; mpPeers.forEach(p => { if (slot <= 4) lines.push(`<b>P${slot++}:</b> ${p.name} (${p.hero}) — Connected`); });
-    while (slot <= 4) lines.push(`<b>P${slot++}:</b> <i>${mpFillBots ? 'AI Bot fill' : 'Empty (Bots OFF)'}</i>`);
+    document.getElementById('mp-code-display').textContent = mpRoom || '----';
+    const lines = [];
+    if (mpRole === 'client') {
+      lines.push(`<b>You (P${mySlotIdx + 1}):</b> ${customPlayerName} (${HEROES[selectedHeroIdx].name})`);
+      lines.push(`<i>Waiting for Host to press Start Match…</i>`);
+    } else {
+      lines.push(`<b>P1 (Host):</b> ${customPlayerName} (${HEROES[selectedHeroIdx].name}) — Ready`);
+      let s = 2;
+      clientConns.forEach(c => {
+        if (s <= 4) lines.push(`<b>P${s++}:</b> ${c.name} (${HEROES[c.heroIdx]?.name || 'Specs'}) — Connected`);
+      });
+      while (s <= 4) lines.push(`<b>P${s++}:</b> <i>${mpFillBots ? 'AI Bot fill' : 'Empty (Bots OFF)'}</i>`);
+    }
     document.getElementById('mp-slots').innerHTML = lines.join('<br>');
   }
-  function connectRoom(code) {
-    mpRoom = (code || mpRoom).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'SPEC';
-    mpPeers.clear(); if (mpChannel) { try { mpChannel.close(); } catch (_) {} }
-    if (typeof BroadcastChannel !== 'undefined') {
-      mpChannel = new BroadcastChannel('specsavers_brawl_' + mpRoom);
-      mpChannel.onmessage = (ev) => {
-        const d = ev.data || {};
-        if (d.type === 'hello') { mpPeers.set(d.id, { name: d.name, hero: d.hero }); renderMpSlots(); mpChannel.postMessage({ type: 'ack', id: 'host', name: 'Player', hero: HEROES[selectedHeroIdx].name }); }
-        else if (d.type === 'ack') { mpPeers.set(d.id, { name: d.name, hero: d.hero }); renderMpSlots(); }
-        else if (d.type === 'start' && gameState === 'menu') { document.getElementById('mp-modal').classList.remove('active'); startGame(); }
-      };
-      mpChannel.postMessage({ type: 'hello', id: String(Math.random()).slice(2, 7), name: 'Friend', hero: HEROES[selectedHeroIdx].name });
-    }
+
+  function destroyPeer() {
+    clientConns.forEach(c => { try { c.conn.close(); } catch (_) {} });
+    clientConns.clear();
+    if (hostConn) { try { hostConn.close(); } catch (_) {} hostConn = null; }
+    if (peerObj) { try { peerObj.destroy(); } catch (_) {} peerObj = null; }
+    mpRole = 'solo'; mySlotIdx = 0;
+  }
+
+  function hostRoom(code) {
+    destroyPeer();
+    if (typeof Peer === 'undefined') { setMpStatus('PeerJS failed to load — check internet', true); return; }
+    mpRoom = (code || genRoomCode()).toUpperCase();
+    mpRole = 'host';
+    setMpStatus('Opening room ' + mpRoom + '…');
+    peerObj = new Peer(PEER_PREFIX + mpRoom);
+    peerObj.on('open', () => {
+      setMpStatus(`Hosting ${mpRoom} — Share code with friends!`);
+      renderMpSlots();
+    });
+    peerObj.on('connection', (conn) => {
+      if (clientConns.size >= 3) { conn.close(); return; }
+      const slot = clientConns.size + 1;
+      const entry = { conn, slot, name: 'Player ' + (slot + 1), heroIdx: slot % HEROES.length, input: { mx: 0, down: false, jump: false, skill: -1, finisher: false } };
+      clientConns.set(conn.peer, entry);
+      conn.on('data', (d) => {
+        if (!d) return;
+        if (d.type === 'hello') {
+          entry.name = String(d.name || 'Friend').slice(0, 12);
+          entry.heroIdx = Math.max(0, Math.min(HEROES.length - 1, d.heroIdx | 0));
+          conn.send({ type: 'welcome', slot: entry.slot, room: mpRoom });
+          renderMpSlots();
+        } else if (d.type === 'input') {
+          entry.input.mx = Math.max(-1, Math.min(1, Number(d.mx) || 0));
+          entry.input.down = !!d.down;
+          if (d.jump) entry.input.jump = true;
+          if (d.skill >= 0 && d.skill <= 2) entry.input.skill = d.skill;
+          if (d.finisher) entry.input.finisher = true;
+        }
+      });
+      conn.on('close', () => { clientConns.delete(conn.peer); renderMpSlots(); setMpStatus(`Hosting ${mpRoom} · ${1 + clientConns.size}/4 connected`); });
+      setMpStatus(`Hosting ${mpRoom} · ${1 + clientConns.size}/4 connected`);
+      renderMpSlots();
+    });
+    peerObj.on('error', (err) => {
+      setMpStatus(err.type === 'unavailable-id' ? 'Code in use — reopening…' : ('Network error: ' + err.type), true);
+      if (err.type === 'unavailable-id') setTimeout(() => hostRoom(genRoomCode()), 400);
+    });
     renderMpSlots();
   }
-  document.getElementById('btn-mp-open').addEventListener('click', () => { document.getElementById('mp-modal').classList.add('active'); connectRoom(mpRoom); });
+
+  function joinRoom(code) {
+    const clean = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (!clean) return;
+    destroyPeer();
+    if (typeof Peer === 'undefined') { setMpStatus('PeerJS failed to load — check internet', true); return; }
+    mpRoom = clean;
+    mpRole = 'client';
+    setMpStatus('Joining ' + mpRoom + '…');
+    peerObj = new Peer();
+    peerObj.on('open', () => {
+      hostConn = peerObj.connect(PEER_PREFIX + mpRoom, { reliable: true });
+      hostConn.on('open', () => {
+        hostConn.send({ type: 'hello', name: customPlayerName, heroIdx: selectedHeroIdx });
+        setMpStatus('Connected to ' + mpRoom + '!');
+      });
+      hostConn.on('data', (d) => {
+        if (!d) return;
+        if (d.type === 'welcome') { mySlotIdx = d.slot || 1; renderMpSlots(); }
+        else if (d.type === 'start') {
+          gameMode = d.mode || gameMode;
+          document.getElementById('mp-modal').classList.remove('active');
+          clientLaunchFromHost(d);
+        } else if (d.type === 'state' && mpRole === 'client' && gameState === 'playing') {
+          applyHostState(d);
+        }
+      });
+      hostConn.on('close', () => { setMpStatus('Disconnected from host', true); mpRole = 'solo'; });
+      hostConn.on('error', () => setMpStatus('Could not reach room ' + mpRoom, true));
+    });
+    peerObj.on('error', () => setMpStatus('Could not find room ' + mpRoom, true));
+    renderMpSlots();
+  }
+
+  function clientLaunchFromHost(d) {
+    clearEntities();
+    score = 0; wave = d.wave || 1; koScores = { green: 0, rival: 0 };
+    (d.roster || []).forEach((r, idx) => {
+      const h = HEROES[r.heroIdx] || HEROES[0];
+      const act = createActor(h, idx === mySlotIdx, r.x, r.y, r.team);
+      act.displayName = r.name;
+      actors.push(act);
+    });
+    updateSkillButtonsUI(); renderPartyHUD();
+    gameState = 'playing';
+    document.getElementById('menu-overlay').classList.add('hidden');
+    document.getElementById('status-modal').classList.remove('active');
+    document.getElementById('hud').classList.add('active');
+    lastTime = performance.now();
+  }
+
+  function broadcastStateToClients() {
+    if (mpRole !== 'host' || clientConns.size === 0) return;
+    const payload = {
+      type: 'state', wave, score, koScores,
+      actors: actors.map(a => ({ x: Math.round(a.x), y: Math.round(a.y), vx: Math.round(a.vx), facing: a.facing, hp: Math.round(a.hp), shield: Math.round(a.shield), fin: Math.round(a.finisher || 0), alive: a.alive, kos: a.kos, sw: +(a.swingAnim || 0).toFixed(2) })),
+      enemies: enemies.map(e => ({ x: Math.round(e.x), y: Math.round(e.y), facing: e.facing, hp: Math.round(e.hp), maxHp: e.maxHp, enemyType: e.enemyType, color: e.color })),
+      powerups: powerups.map(p => ({ x: Math.round(p.x), y: Math.round(p.y), color: p.color, glyph: p.glyph, bob: p.bob })),
+      projectiles: projectiles.map(pr => ({ x: Math.round(pr.x), y: Math.round(pr.y), r: pr.r, color: pr.color, kind: pr.kind }))
+    };
+    clientConns.forEach(c => { try { if (c.conn.open) c.conn.send(payload); } catch (_) {} });
+  }
+
+  function applyHostState(s) {
+    wave = s.wave; score = s.score; if (s.koScores) koScores = s.koScores;
+    (s.actors || []).forEach((sa, i) => {
+      const a = actors[i]; if (!a) return;
+      a.x += (sa.x - a.x) * 0.55; a.y += (sa.y - a.y) * 0.55; a.vx = sa.vx;
+      a.facing = sa.facing; a.hp = sa.hp; a.shield = sa.shield; a.finisher = sa.fin;
+      a.alive = sa.alive; a.kos = sa.kos; a.swingAnim = sa.sw;
+    });
+    enemies = (s.enemies || []).map(e => ({ ...e, vy: 0, walkPhase: performance.now() * 0.008 }));
+    powerups = s.powerups || [];
+    projectiles = s.projectiles || [];
+  }
+
+  function sendClientInput(extra) {
+    if (mpRole !== 'client' || !hostConn || !hostConn.open) return;
+    let mx = joyInput.x;
+    if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+    mx = Math.max(-1, Math.min(1, mx));
+    const down = !!(keys['KeyS'] || keys['ArrowDown'] || joyInput.y > 0.58);
+    try { hostConn.send({ type: 'input', mx, down, ...(extra || {}) }); } catch (_) {}
+  }
+
+  document.getElementById('btn-mp-open').addEventListener('click', () => {
+    document.getElementById('mp-modal').classList.add('active');
+    if (mpRole === 'solo') hostRoom();
+    else renderMpSlots();
+  });
   document.getElementById('mp-fill-bots').addEventListener('change', (e) => { mpFillBots = !!e.target.checked; renderMpSlots(); });
   document.getElementById('btn-mp-close').addEventListener('click', () => document.getElementById('mp-modal').classList.remove('active'));
-  document.getElementById('btn-mp-copy').addEventListener('click', () => { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(mpRoom).catch(() => {}); document.getElementById('btn-mp-copy').textContent = 'Copied!'; setTimeout(() => { document.getElementById('btn-mp-copy').textContent = 'Copy'; }, 1200); });
-  document.getElementById('btn-mp-join').addEventListener('click', () => { const v = document.getElementById('mp-join-input').value.trim(); if (v) connectRoom(v); });
-  document.getElementById('btn-mp-start').addEventListener('click', () => { if (mpChannel) mpChannel.postMessage({ type: 'start' }); document.getElementById('mp-modal').classList.remove('active'); startGame(); });
+  document.getElementById('btn-mp-copy').addEventListener('click', () => {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(mpRoom).catch(() => {});
+    document.getElementById('btn-mp-copy').textContent = 'Copied!';
+    setTimeout(() => { document.getElementById('btn-mp-copy').textContent = 'Copy Code'; }, 1200);
+  });
+  document.getElementById('btn-mp-link').addEventListener('click', () => {
+    const url = location.origin + location.pathname + '?room=' + mpRoom;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(() => {});
+    document.getElementById('btn-mp-link').textContent = 'Copied!';
+    setTimeout(() => { document.getElementById('btn-mp-link').textContent = 'Copy Link'; }, 1200);
+  });
+  document.getElementById('btn-mp-join').addEventListener('click', () => {
+    const v = document.getElementById('mp-join-input').value.trim();
+    if (v) joinRoom(v);
+  });
+  document.getElementById('btn-mp-start').addEventListener('click', () => {
+    if (mpRole === 'client') { setMpStatus('Only the Host can start the match!'); return; }
+    document.getElementById('mp-modal').classList.remove('active');
+    startGame();
+    if (mpRole === 'host' && clientConns.size > 0) {
+      const roster = actors.map(a => ({ heroIdx: HEROES.indexOf(a.cfg), name: a.displayName || (a.isPlayer ? customPlayerName : a.cfg.name), x: Math.round(a.x), y: Math.round(a.y), team: a.team }));
+      clientConns.forEach(c => { try { if (c.conn.open) c.conn.send({ type: 'start', mode: gameMode, wave, roster }); } catch (_) {} });
+    }
+  });
 
   window.addEventListener('load', () => {
     renderRoster(); updateMenuPreview();
+    const urlRoom = new URLSearchParams(location.search).get('room');
+    if (urlRoom) { document.getElementById('mp-modal').classList.add('active'); joinRoom(urlRoom); }
     if (loopId) cancelAnimationFrame(loopId);
     lastTime = performance.now(); loopId = requestAnimationFrame(animate);
   });
