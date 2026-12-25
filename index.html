@@ -230,6 +230,7 @@
       </div>
     </div>
     <div class="hud-actions">
+      <button class="icon-btn" id="btn-fs" title="Toggle Fullscreen">⛶</button>
       <button class="icon-btn" id="btn-mute" title="Toggle Sound">🔊</button>
       <button class="icon-btn" id="btn-pause" title="Pause / Roster">⏸</button>
     </div>
@@ -257,6 +258,7 @@
           <p class="subtitle">Multi-Tier Stage &amp; Ramp · Hooks, Ranged Pokes &amp; Damage-Charged Finishers</p>
         </div>
       </div>
+      <button class="icon-btn" id="btn-fs-menu" title="Toggle Fullscreen" style="width:auto;padding:0 12px;font-size:13px;gap:5px;display:flex;align-items:center;">⛶ Fullscreen</button>
     </div>
     <div class="mode-bar">
       <button class="mode-btn selected" data-mode="coop">4P Co-op (Waves)</button>
@@ -935,6 +937,31 @@
   bindBtn('btn-fin', () => { if (gameState === 'playing' && actors[0]) castFinisher(actors[0]); });
 
   document.getElementById('btn-play').addEventListener('click', startGame);
+  function toggleFullscreen() {
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      }
+    } catch (_) {}
+  }
+  function syncFsButtons() {
+    const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const b1 = document.getElementById('btn-fs');
+    const b2 = document.getElementById('btn-fs-menu');
+    if (b1) b1.textContent = active ? '✕' : '⛶';
+    if (b2) b2.textContent = active ? '✕ Exit Fullscreen' : '⛶ Fullscreen';
+    resize();
+  }
+  document.getElementById('btn-fs').addEventListener('click', toggleFullscreen);
+  document.getElementById('btn-fs-menu').addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', syncFsButtons);
+  document.addEventListener('webkitfullscreenchange', syncFsButtons);
+
   document.getElementById('btn-mute').addEventListener('click', () => { sfx.muted = !sfx.muted; document.getElementById('btn-mute').textContent = sfx.muted ? '🔇' : '🔊'; });
   document.getElementById('btn-pause').addEventListener('click', () => {
     if (gameState === 'playing') {
